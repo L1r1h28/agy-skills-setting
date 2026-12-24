@@ -1,0 +1,49 @@
+---
+name: agy-skills-setting-translation
+description: >-
+  Add, update, or validate custom natural-language translation packs for the
+  agy-skills-setting plugin (UI strings, components, and detected built-in
+  skills). Use when translating this plugin into a new language or overriding
+  existing translations under translations/.
+---
+
+# Adding Translations for `agy-skills-setting`
+
+User-supplied language packs live in `<plugin-root>/translations/<locale>.json`.
+Resolution order is **user translation → built-in translation → English original**.
+
+## Requirements
+
+1. **New languages MUST provide `label`**: Any locale other than `en`, `zh-TW`, `zh-CN`, or `ja` must include a non-empty `"label"` (the display name shown in the Settings language menu, e.g. `"한국어"`, `"Français"`, `"Deutsch"`).
+2. **Preserve `{placeholders}`**: Keep placeholders such as `{count}`, `{names}`, `{dirName}`, `{failed}`, `{errors}` intact inside translated strings.
+3. **Preserve exact skill snapshots**: Each entry under `"skills"` must copy `sourceName` and `sourceDescription` verbatim from the CLI output. If the upstream skill's `name` or `description` changes later, the UI automatically falls back to the built-in translation or English original.
+4. **Keep empty values omitted or blank**: Leaving a value empty falls back cleanly to the built-in translation or English original.
+
+## Workflow
+
+1. Inspect CLI options and list translatable keys:
+   ```bash
+   bun run cli --help
+   bun run cli keys --json
+   ```
+   To check what is missing for a specific locale:
+   ```bash
+   bun run cli keys --locale ko --json
+   ```
+
+2. Scaffold a starter file (required `--label` for new languages):
+   ```bash
+   bun run cli template ko --label "한국어" --write
+   ```
+   This writes `<plugin-root>/translations/ko.json` with all UI/backend keys and all currently detected built-in skills pre-populated with exact `sourceName` and `sourceDescription`.
+
+3. Fill in the translations inside `translations/<locale>.json` (only `ui` strings and each skill's `name` / short `description`).
+
+4. Validate the language pack:
+   ```bash
+   bun run cli validate translations/ko.json
+   bun run cli locales
+   ```
+   Fix any `ERROR` lines (missing `label`, invalid JSON, missing `sourceName`/`sourceDescription`) and review any `WARN` lines (placeholder mismatch or stale skill snapshot).
+
+5. Re-open or refresh the Built-in Skills Manager UI to see the new language in the Settings menu.
