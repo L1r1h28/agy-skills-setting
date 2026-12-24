@@ -109,7 +109,7 @@ node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
 - 加载优先级：**用户翻译 → 内置翻译 → 英文原文**。
 - **新语言**（`en`、`zh-TW`、`zh-CN`、`ja` 以外）必须提供非空的 `"label"` 显示名称。
 - 技能翻译会比对原始 `sourceName` 与 `sourceDescription`；若上游更新变动，会自动退回内置翻译或英文原文。
-- 列表最上方内置可独立开关的翻译助手技能（`agy-skills-setting-translation`），不需要时可直接关闭。
+- 列表最上方内置可独立开关的助手技能（`agy-skills-setting-translation`）。开启时你可以直接在对话中让 Antigravity 帮你开关技能或编写／更新翻译包；不需要时随时关闭即可。
 
 ## 开发
 

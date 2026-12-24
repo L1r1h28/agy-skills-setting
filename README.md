@@ -109,7 +109,7 @@ Drop `<locale>.json` files into `<plugin-root>/translations/` (or click **gear m
 - Resolution order: **user translation → built-in translation → English original**.
 - **New languages** (anything other than `en`, `zh-TW`, `zh-CN`, `ja`) must specify a non-empty `"label"`.
 - Skill entries keep exact `sourceName` and `sourceDescription` snapshots; if an upstream skill changes, it automatically falls back to the built-in translation or English original.
-- A toggleable helper skill (`agy-skills-setting-translation`) is pinned at the top of the skill list so you can turn it off whenever you don't need it.
+- A toggleable helper skill (`agy-skills-setting-translation`) is pinned at the top of the skill list. While it is enabled, you can simply ask Antigravity in chat to toggle skills or create/update translations for you—and turn it off when you don't need it.
 
 ## Development
 

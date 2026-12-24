@@ -109,7 +109,7 @@ node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
 - 優先順位：**ユーザー翻訳 → 組み込み翻訳 → 英語原文**。
 - **新言語**（`en`、`zh-TW`、`zh-CN`、`ja` 以外）は空でない `"label"` が必須です。
 - スキル翻訳は元の `sourceName` / `sourceDescription` と照合し、上流が変更された場合は自動で組み込み翻訳または英語原文へ戻ります。
-- 一覧の先頭に個別にオン／オフ可能な支援スキル（`agy-skills-setting-translation`）が固定表示され、不要な時はオフにできます。
+- 一覧の先頭に個別にオン／オフ可能な支援スキル（`agy-skills-setting-translation`）が固定表示されます。オンにしておけば、チャットから Antigravity に直接スキルのオン／オフや翻訳パックの作成・更新を頼むことができ、不要な時はオフにできます。
 
 ## 開発
 
