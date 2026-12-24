@@ -7,77 +7,25 @@
 
 # agy-skills-setting
 
-專為 **Antigravity** 設計的輕量左側邊欄全頁面（`global`）MCP App 插件，讓你輕鬆開啟或關閉官方內建技能（`~/.gemini/antigravity/builtin/skills/`），有效降低預設上下文佔用。
+從 **Antigravity** 左側邊欄或 CLI 開關內建技能（built-in skills），降低預設 context 佔用。
 
-## 特色
+<p align="center">
+  <img src="./assets/screenshot.png" alt="Built-in Skills Manager UI" width="900" />
+</p>
 
-- **僅保留左側邊欄入口**：只註冊 `global` entrypoint，不佔用右側邊面板（`aux_pane`），無須先開對話即可管理。
-- **幾乎零額外上下文**：所有讀寫與切換工具皆標記 `visibility: ["app"]`，模型完全看不到管理工具。
-- **沿用官方主題 CSS**：直接使用 MCP App / host 的 `styles.variables`（`--color-background-*`、`--color-text-*`、`--color-border-*`、`--color-ring-*`、`--font-sans`），即時同步深／淺色主題。
-- **更新優先保護**：停用的技能會移動至 `<plugin-root>/disabled-skills/`（**不在 `skills/` 底下**，Antigravity 絕不會誤載）。若 Antigravity 更新後在 `builtin/skills/` 裝回新版，系統一律以官方新版為主，**絕不以舊備份覆蓋新版**。
-- **零執行期依賴**：使用 Bun 與 TypeScript 開發，打包為單一跨平台 `dist/index.mjs`，交由 `node` 執行。
-- **Lingui 就地多語系翻譯**：英文直接寫在程式碼中（不另建 `en` 翻譯檔），並於各功能資料夾下以 `.po` 提供自然流暢的繁體中文、簡體中文與日文介面。內建 `SKILL.md` 原文暫不翻譯。
+## 核心特色
 
-## 專案結構
+- **側邊欄直接開關**：不用先開對話即可管理所有內建 skills。
+- **降低預設 context 大小**：關閉後的技能會移出 `skills/`，新開對話不會再載入。
+- **Update-Wins 更新保護**：官方更新裝回新版技能時，一律保留新版，絕不會用舊備份覆蓋。
+- **跨平台免額外依賴**：僅需 Node.js，Windows、macOS、Linux 皆可執行。
+- **支援多語系**：內建英文、繁體中文（`zh-TW`）、簡體中文（`zh-CN`）、日文（`ja`），並支援自訂語言包。
 
-採用功能分片（Feature-Sliced）與 Lingui 就地翻譯結構：
+## 安裝方式
 
-```text
-├── README.md
-├── README.zh-TW.md
-├── README.zh-CN.md
-├── README.ja.md
-├── lingui.config.ts
-├── plugin.json
-├── mcp_config.json
-├── package.json
-├── tsconfig.json
-├── src/
-│   ├── index.ts
-│   ├── types.d.ts
-│   ├── shared/
-│   │   ├── i18n.ts               # 輕量 .po 解析與字串插值工具
-│   │   ├── mcp-protocol.ts       # 輕量 MCP stdio JSON-RPC 2.0 路由
-│   │   └── paths.ts              # 安全路徑解析（builtin/skills 與 disabled-skills）
-│   └── features/
-│       ├── skills/
-│       │   ├── locales/          # 就地放置的 Lingui 翻譯檔
-│       │   │   ├── zh-TW/messages.po
-│       │   │   ├── zh-CN/messages.po
-│       │   │   └── ja/messages.po
-│       │   ├── skill.types.ts
-│       │   ├── skill.frontmatter.ts
-│       │   ├── skill.fs.ts       # 安全搬移、衝突偵測與更新優先保護
-│       │   ├── skill.i18n.ts
-│       │   └── skill.tools.ts    # app-only MCP tools
-│       └── ui/
-│           ├── locales/          # 就地放置的 Lingui 翻譯檔
-│           │   ├── zh-TW/messages.po
-│           │   ├── zh-CN/messages.po
-│           │   └── ja/messages.po
-│           ├── ui.i18n.ts
-│           ├── ui.styles.ts      # 官方 host CSS 變數與樣式
-│           ├── ui.template.ts    # 內嵌單檔 HTML/CSS/JS 介面
-│           └── ui.resource.ts    # ui:// 資源與 global 入口
-└── tests/
-    └── skills.test.ts
-```
+### 方式一：一鍵安裝腳本（推薦）
 
-## 開發指令
-
-```bash
-bun test        # 執行單元測試（含更新衝突保護與 i18n 測試）
-bun run build   # 產出跨平台單檔 dist/index.mjs（供 node 執行）
-bun run start   # 直接以 Bun 啟動 MCP stdio server
-```
-
-## 安裝方式（跨平台通用）
-
-本插件預設使用 `node` + `${PLUGIN_ROOT}/dist/index.mjs`，**沒有任何硬編碼路徑**，Windows / macOS / Linux 皆可直接使用。
-
-### 方式一：一鍵安裝腳本（免裝 `agy` CLI、`git`、`bun`）
-
-Antigravity 桌面版預設未附帶 `agy` CLI，可直接從 GitHub 最新 Release 自動下載安裝：
+Antigravity 桌面版預設不附帶 `agy` CLI。腳本會直接從最新 GitHub Release 安裝（免裝 `agy` CLI、`git`、`bun`）：
 
 **macOS / Linux：**
 
@@ -91,9 +39,9 @@ curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/ins
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-重跑腳本即可升級，會自動保留既有的 `settings.json`、`disabled-skills/` 與自訂的 `translations/*.json`。
+重跑腳本即可升級，並自動保留既有的 `settings.json`、`disabled-skills/` 與自訂的 `translations/*.json`。
 
-### 方式二：透過 Antigravity CLI
+### 方式二：Antigravity CLI
 
 ```bash
 agy plugin install https://github.com/L1r1h28/agy-skills-setting
@@ -101,25 +49,104 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 
 ### 方式三：手動複製／連結
 
-將本專案資料夾複製或建立符號連結至：
+將本資料夾複製或建立符號連結至：
 
 - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
 - **macOS / Linux**：`~/.gemini/config/plugins/agy-skills-setting`
 
-重整或開啟 Antigravity 後，即可在左側邊欄看到 **Built-in Skills** 入口。切換技能開關後，**新開對話**即會生效。
+安裝完成後重開或重載 Antigravity。
 
-## 自訂翻譯與 CLI
+## 使用方式
 
-- 點擊右上角 **齒輪 → 新增語言包**，會以跨 OS 檔案總管開啟 `<plugin-root>/translations/`。
-- 放入 `<locale>.json` 即可新增或覆蓋翻譯（優先順序：**使用者 → 內建 → 英文原文**）。新語言必須填寫 `"label"`。
-- 清單最上方內建可獨立開關的翻譯助手技能（`agy-skills-setting-translation`），不需要時可直接關閉。
-- CLI 指令：
+### Left Sidebar UI（左側邊欄介面）
+
+1. 從左側邊欄開啟 **Built-in Skills**。
+2. 可搜尋、依狀態篩選（`全部` / `已開啟` / `已關閉`），單獨切換或批次 **開啟顯示項** / **關閉顯示項**。
+3. 點擊技能卡片可展開完整敘述，點擊卡片外側或按 `Esc` 收合。
+4. 開關變更會於**新開對話**時生效。
+5. 點右上角 **齒輪選單** 可切換 **語言**、調整 **字型大小**，或點 **新增語言包** 開啟系統檔案總管。
+
+### Skill CLI（指令列控制）
+
+直接使用內建 CLI（僅需 Node.js，免裝 Bun）：
+
+- **macOS / Linux**：`<plugin-root>` = `~/.gemini/config/plugins/agy-skills-setting`
+- **Windows（PowerShell）**：`<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-bun run cli --help
-bun run cli keys --json
-bun run cli template ko --label "한국어" --write
-bun run cli validate
+# 查看目前所有技能開關狀態（別名：status）
+node "<plugin-root>/dist/cli.mjs" list
+node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+
+# 開啟或關閉一個或多個技能
+node "<plugin-root>/dist/cli.mjs" enable memory theme
+node "<plugin-root>/dist/cli.mjs" disable memory theme
+
+# 切換單一技能（支援 on / off / true / false / 1 / 0）
+node "<plugin-root>/dist/cli.mjs" toggle memory off
 ```
 
-> **提醒**：本工具會移動 `~/.gemini/antigravity/builtin/skills/` 內的資料夾。Antigravity 更新時可能會裝回新版內建技能；偵測到同名新版時，插件一律保留官方新版，不會用舊備份覆蓋。
+變更同樣於**新開對話**時生效。
+
+<details>
+<summary>翻譯相關 CLI 指令</summary>
+
+```bash
+node "<plugin-root>/dist/cli.mjs" --help
+node "<plugin-root>/dist/cli.mjs" keys --json
+node "<plugin-root>/dist/cli.mjs" keys --locale ko --json
+node "<plugin-root>/dist/cli.mjs" locales
+node "<plugin-root>/dist/cli.mjs" template ko --label "한국어" --write
+node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
+```
+
+</details>
+
+## 自訂翻譯
+
+將 `<locale>.json` 放入 `<plugin-root>/translations/`（或點右上角 **齒輪選單 → 新增語言包**）：
+
+- 載入優先順序：**使用者翻譯 → 內建翻譯 → 英文原文**。
+- **新語言**（`en`、`zh-TW`、`zh-CN`、`ja` 以外）必須提供非空的 `"label"` 顯示名稱。
+- 技能翻譯會比對原始 `sourceName` 與 `sourceDescription`；若上游更新變動，會自動退回內建翻譯或英文原文。
+- 清單最上方內建可獨立開關的翻譯助手技能（`agy-skills-setting-translation`），不需要時可直接關閉。
+
+## 開發
+
+```bash
+bun install        # 安裝開發依賴
+bun run typecheck  # TypeScript 型別檢查
+bun test           # 執行單元測試
+bun run build      # 建置 dist/index.mjs 與 dist/cli.mjs
+bun run cli --help # 直接從原始碼執行 CLI
+```
+
+<details>
+<summary>專案結構</summary>
+
+```text
+├── assets/                   # README 截圖
+├── dist/                     # 打包後的 MCP server (index.mjs) 與 CLI (cli.mjs)
+├── skills/                   # 內建可開關的助手技能
+├── translations/             # 使用者自訂 <locale>.json 語言包
+├── src/
+│   ├── cli.ts                # CLI 進入點
+│   ├── index.ts              # MCP server 進入點
+│   ├── shared/               # i18n、MCP stdio 路由、路徑、開資料夾、使用者翻譯
+│   └── features/
+│       ├── skills/           # 技能偵測、安全搬移、更新保護、MCP tools
+│       └── ui/               # 側邊欄 UI 模板、樣式與 skill-card 元件
+├── tests/
+│   └── skills.test.ts
+├── install.sh                # macOS / Linux 安裝腳本
+├── install.ps1               # Windows 安裝腳本
+├── mcp_config.json
+├── plugin.json
+└── package.json
+```
+
+</details>
+
+## 授權
+
+[MIT](./LICENSE)

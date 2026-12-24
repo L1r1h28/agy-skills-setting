@@ -7,91 +7,39 @@
 
 # agy-skills-setting
 
-**Antigravity** の公式組み込みスキル（`~/.gemini/antigravity/builtin/skills/`）を左サイドバーの全画面ページ（`global`）からオン／オフし、デフォルトのコンテキスト消費を抑えるための軽量 MCP App プラグインです。
+**Antigravity** の組み込みスキルを左サイドバーまたは CLI からオン／オフし、デフォルトの context サイズを抑えます。
+
+<p align="center">
+  <img src="./assets/screenshot.png" alt="Built-in Skills Manager UI" width="900" />
+</p>
 
 ## 主な特徴
 
-- **左サイドバー専用の入口**：`global` entrypoint のみを登録し、右サイドペイン（`aux_pane`）を圧迫しません。会話を開始しなくても開けます。
-- **コンテキスト消費を最小限に**：管理用ツールはすべて `visibility: ["app"]` に設定されており、モデル側には一切表示されません。
-- **公式テーマ CSS をそのまま利用**：MCP App / host の `styles.variables`（`--color-background-*`、`--color-text-*`、`--color-border-*`、`--color-ring-*`、`--font-sans`）を使用し、ライト／ダークテーマにリアルタイム追従します。
-- **アップデート優先の保護機能**：無効化したスキルは `<plugin-root>/disabled-skills/` に移動されます（**`skills/` 配下ではない**ため、誤って読み込まれません）。Antigravity の更新で新版が `builtin/skills/` に復元された場合、常に公式最新版を優先し、古いバックアップで上書きすることはありません。
-- **ランタイム依存ゼロ**：Bun と TypeScript で開発し、クロスプラットフォームな単一ファイル `dist/index.mjs` にバンドルして `node` で実行します。
-- **Lingui のコロケーション多言語対応**：英語はコード内に直接記述するため `en` の翻訳ファイルは不要です。各機能フォルダ直下の `.po` ファイルで繁体字中国語・簡体字中国語・日本語の自然な UI を提供します。組み込み `SKILL.md` 本体は現時点では翻訳しません。
+- **サイドバーから直接オン／オフ**：会話を開始しなくても組み込みスキルを管理できます。
+- **デフォルト context を削減**：無効化したスキルは `skills/` の外へ移動し、新しい会話で読み込まれなくなります。
+- **Update-Wins 保護**：Antigravity の更新で新版が復元された場合は常に公式新版を保持し、古いバックアップで上書きしません。
+- **クロスプラットフォーム・追加依存ゼロ**：Node.js だけで Windows / macOS / Linux のいずれでも動作します。
+- **多言語対応**：英語・繁体字中国語（`zh-TW`）・簡体字中国語（`zh-CN`）・日本語（`ja`）を同梱し、カスタム言語パックにも対応しています。
 
-## ディレクトリ構成
+## インストール
 
-機能スライス（Feature-Sliced）＋ Lingui コロケーション構成を採用しています：
+### 方法 1：ワンラインインストール（推奨）
 
-```text
-├── README.md
-├── README.zh-TW.md
-├── README.zh-CN.md
-├── README.ja.md
-├── lingui.config.ts
-├── plugin.json
-├── mcp_config.json
-├── package.json
-├── tsconfig.json
-├── src/
-│   ├── index.ts
-│   ├── types.d.ts
-│   ├── shared/
-│   │   ├── i18n.ts               # 軽量 .po パーサー & 補間ヘルパー
-│   │   ├── mcp-protocol.ts       # 軽量 MCP stdio JSON-RPC 2.0 ルーター
-│   │   └── paths.ts              # 安全なパス解決（builtin/skills & disabled-skills）
-│   └── features/
-│       ├── skills/
-│       │   ├── locales/          # 機能直下に配置された Lingui 翻訳カタログ
-│       │   │   ├── zh-TW/messages.po
-│       │   │   ├── zh-CN/messages.po
-│       │   │   └── ja/messages.po
-│       │   ├── skill.types.ts
-│       │   ├── skill.frontmatter.ts
-│       │   ├── skill.fs.ts       # 安全な移動・競合検出・最新版優先ロジック
-│       │   ├── skill.i18n.ts
-│       │   └── skill.tools.ts    # app-only MCP ツール
-│       └── ui/
-│           ├── locales/          # 機能直下に配置された Lingui 翻訳カタログ
-│           │   ├── zh-TW/messages.po
-│           │   ├── zh-CN/messages.po
-│           │   └── ja/messages.po
-│           ├── ui.i18n.ts
-│           ├── ui.styles.ts      # 公式 host CSS 変数 & スタイル
-│           ├── ui.template.ts    # 単一ファイル埋め込み HTML/CSS/JS UI
-│           └── ui.resource.ts    # ui:// リソース & global エントリポイント
-└── tests/
-    └── skills.test.ts
-```
+Antigravity デスクトップ版には標準で `agy` CLI が同梱されないため、最新の GitHub Release から直接インストールできます（`agy` CLI・`git`・`bun` 不要）：
 
-## 開発コマンド
-
-```bash
-bun test        # ユニットテストを実行（更新保護・i18n 検証を含む）
-bun run build   # クロスプラットフォームな dist/index.mjs を生成（node 用）
-bun run start   # Bun で MCP stdio サーバーを直接起動
-```
-
-## インストール（クロスプラットフォーム対応）
-
-デフォルトで `node` + `${PLUGIN_ROOT}/dist/index.mjs` を使用し、**ハードコードされたパスはありません**。Windows / macOS / Linux のいずれでも動作します。
-
-### 方法 1：ワンラインインストール（`agy` CLI・`git`・`bun` 不要）
-
-Antigravity デスクトップ版には標準で `agy` CLI が同梱されないため、最新の GitHub Release から直接インストールできます：
-
-**macOS / Linux:**
+**macOS / Linux：**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.sh | sh
 ```
 
-**Windows (PowerShell):**
+**Windows（PowerShell）：**
 
 ```powershell
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-再実行すると `settings.json`、`disabled-skills/`、`translations/*.json` を保持したまま更新できます。
+再実行すると `settings.json`、`disabled-skills/`、カスタムの `translations/*.json` を保持したままアップグレードできます。
 
 ### 方法 2：Antigravity CLI
 
@@ -103,23 +51,102 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 
 このフォルダを次の場所へコピーまたはシンボリックリンクしてください：
 
-- **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
-- **macOS / Linux**: `~/.gemini/config/plugins/agy-skills-setting`
+- **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
+- **macOS / Linux**：`~/.gemini/config/plugins/agy-skills-setting`
 
-Antigravity を開くかリロードすると、左サイドバーに **Built-in Skills** が表示されます。切り替え内容は**新しい会話**から反映されます。
+インストール後、Antigravity を再起動またはリロードしてください。
 
-## カスタム翻訳と CLI
+## 使い方
 
-- 右上の **歯車メニュー → 言語パックを追加** で `<plugin-root>/translations/` を OS のファイルマネージャーで開けます。
-- `<locale>.json` を配置すると追加・上書きできます（優先順位：**ユーザー → 組み込み → 英語原文**）。新言語は `"label"` が必須です。
-- 一覧の先頭に個別にオン／オフ可能な翻訳支援スキル（`agy-skills-setting-translation`）が固定表示されます。
-- CLI コマンド：
+### Left Sidebar UI（左サイドバー UI）
+
+1. 左サイドバーから **Built-in Skills** を開きます。
+2. 検索や状態フィルター（`すべて` / `有効` / `無効`）を使い、個別または一括でオン／オフできます。
+3. スキルカードをクリックすると説明文の全文を展開でき、外側をクリック（または `Esc`）すると閉じます。
+4. 変更は**新しい会話**から反映されます。
+5. 右上の **歯車メニュー** から **言語** の切り替え、**フォントサイズ** 調整、**言語パックを追加**（OS のファイルマネージャーで `translations/` を開く）が行えます。
+
+### Skill CLI（コマンドライン操作）
+
+同梱 CLI を Node.js で直接実行できます（Bun 不要）：
+
+- **macOS / Linux**：`<plugin-root>` = `~/.gemini/config/plugins/agy-skills-setting`
+- **Windows（PowerShell）**：`<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-bun run cli --help
-bun run cli keys --json
-bun run cli template ko --label "한국어" --write
-bun run cli validate
+# 現在のオン／オフ状態を確認（エイリアス：status）
+node "<plugin-root>/dist/cli.mjs" list
+node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+
+# 1 つ以上のスキルを有効化／無効化
+node "<plugin-root>/dist/cli.mjs" enable memory theme
+node "<plugin-root>/dist/cli.mjs" disable memory theme
+
+# 単一スキルの状態を切り替え（on / off / true / false / 1 / 0）
+node "<plugin-root>/dist/cli.mjs" toggle memory off
 ```
 
-> **注意**：このプラグインは `~/.gemini/antigravity/builtin/skills/` 内のフォルダを移動します。Antigravity のアップデートで無効化したスキルの新版が復元される場合がありますが、同名の新版を検出した際は常に公式最新版を保持し、古いバックアップで上書きしません。
+変更は**新しい会話**から反映されます。
+
+<details>
+<summary>翻訳用 CLI コマンド</summary>
+
+```bash
+node "<plugin-root>/dist/cli.mjs" --help
+node "<plugin-root>/dist/cli.mjs" keys --json
+node "<plugin-root>/dist/cli.mjs" keys --locale ko --json
+node "<plugin-root>/dist/cli.mjs" locales
+node "<plugin-root>/dist/cli.mjs" template ko --label "한국어" --write
+node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
+```
+
+</details>
+
+## カスタム翻訳
+
+`<locale>.json` を `<plugin-root>/translations/` に配置してください（または **歯車メニュー → 言語パックを追加**）：
+
+- 優先順位：**ユーザー翻訳 → 組み込み翻訳 → 英語原文**。
+- **新言語**（`en`、`zh-TW`、`zh-CN`、`ja` 以外）は空でない `"label"` が必須です。
+- スキル翻訳は元の `sourceName` / `sourceDescription` と照合し、上流が変更された場合は自動で組み込み翻訳または英語原文へ戻ります。
+- 一覧の先頭に個別にオン／オフ可能な支援スキル（`agy-skills-setting-translation`）が固定表示され、不要な時はオフにできます。
+
+## 開発
+
+```bash
+bun install        # 開発依存をインストール
+bun run typecheck  # TypeScript 型チェック
+bun test           # ユニットテストを実行
+bun run build      # dist/index.mjs と dist/cli.mjs をビルド
+bun run cli --help # ソースから CLI を実行
+```
+
+<details>
+<summary>ディレクトリ構成</summary>
+
+```text
+├── assets/                   # README スクリーンショット
+├── dist/                     # バンドル済み MCP server (index.mjs) と CLI (cli.mjs)
+├── skills/                   # 個別にオン／オフ可能な同梱スキル
+├── translations/             # ユーザー追加の <locale>.json 言語パック
+├── src/
+│   ├── cli.ts                # CLI エントリポイント
+│   ├── index.ts              # MCP server エントリポイント
+│   ├── shared/               # i18n、MCP stdio ルーター、パス、フォルダ起動、ユーザー翻訳
+│   └── features/
+│       ├── skills/           # スキル検出、安全な移動、更新保護、MCP tools
+│       └── ui/               # サイドバー UI テンプレート、スタイル、skill-card
+├── tests/
+│   └── skills.test.ts
+├── install.sh                # macOS / Linux インストーラー
+├── install.ps1               # Windows インストーラー
+├── mcp_config.json
+├── plugin.json
+└── package.json
+```
+
+</details>
+
+## ライセンス
+
+[MIT](./LICENSE)

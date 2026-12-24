@@ -7,77 +7,25 @@
 
 # agy-skills-setting
 
-A lightweight, full-page left sidebar (`global`) MCP App plugin for **Antigravity** that lets you toggle official built-in skills (`~/.gemini/antigravity/builtin/skills/`) on or off to reduce default context size.
+Manage **Antigravity** built-in skills from the left sidebar or CLI to reduce default context size.
+
+<p align="center">
+  <img src="./assets/screenshot.png" alt="Built-in Skills Manager UI" width="900" />
+</p>
 
 ## Features
 
-- **Left Sidebar Entrypoint Only**: Registers only the `global` entrypoint (no `aux_pane`), so you can manage skills without opening a conversation first.
-- **Near-Zero Context Overhead**: All read/write management tools use `visibility: ["app"]`, keeping them completely hidden from the model.
-- **Native Antigravity Theme CSS**: Uses the official MCP App / host `styles.variables` (`--color-background-*`, `--color-text-*`, `--color-border-*`, `--color-ring-*`, `--font-sans`) and adapts live to light/dark theme changes.
-- **Update-Wins Protection**: Disabled skills are moved to `<plugin-root>/disabled-skills/` (**outside `skills/`**, so Antigravity never loads them). If an Antigravity update restores a newer copy in `builtin/skills/`, the official new version always takes precedence and is **never** overwritten by an outdated backup.
-- **Zero Runtime Dependencies**: Developed with Bun and TypeScript, bundled into a single cross-platform `dist/index.mjs` executed by `node`.
-- **Co-located Lingui i18n**: Source strings live in English directly inside the code (no `en` translation file needed). Co-located `.po` catalogs provide natural translations for `zh-TW`, `zh-CN`, and `ja`. Built-in `SKILL.md` contents are intentionally left untranslated.
+- **Toggle skills directly from the sidebar**: No need to start a conversation first.
+- **Smaller default context**: Disabled skills are moved out of `skills/` so Antigravity stops loading them in new conversations.
+- **Update-Wins protection**: When an Antigravity update restores a newer official skill, the new version is always kept and never overwritten by an older backup.
+- **Zero extra runtime dependencies**: Runs cross-platform on Windows, macOS, and Linux with Node.js only.
+- **Multi-language ready**: Ships with English, Traditional Chinese (`zh-TW`), Simplified Chinese (`zh-CN`), and Japanese (`ja`), plus user-supplied language packs.
 
-## Project Structure
+## Installation
 
-Feature-sliced with co-located Lingui `.po` catalogs:
+### Option 1: One-Line Installer (Recommended)
 
-```text
-├── README.md
-├── README.zh-TW.md
-├── README.zh-CN.md
-├── README.ja.md
-├── lingui.config.ts
-├── plugin.json
-├── mcp_config.json
-├── package.json
-├── tsconfig.json
-├── src/
-│   ├── index.ts
-│   ├── types.d.ts
-│   ├── shared/
-│   │   ├── i18n.ts               # Lightweight .po parser and message formatter
-│   │   ├── mcp-protocol.ts       # Minimal MCP stdio JSON-RPC 2.0 router
-│   │   └── paths.ts              # Safe path resolution (builtin/skills & disabled-skills)
-│   └── features/
-│       ├── skills/
-│       │   ├── locales/          # Co-located Lingui catalogs (zh-TW, zh-CN, ja)
-│       │   │   ├── zh-TW/messages.po
-│       │   │   ├── zh-CN/messages.po
-│       │   │   └── ja/messages.po
-│       │   ├── skill.types.ts
-│       │   ├── skill.frontmatter.ts
-│       │   ├── skill.fs.ts       # Safe move, conflict detection & update-wins logic
-│       │   ├── skill.i18n.ts
-│       │   └── skill.tools.ts    # App-only MCP tools
-│       └── ui/
-│           ├── locales/          # Co-located Lingui catalogs (zh-TW, zh-CN, ja)
-│           │   ├── zh-TW/messages.po
-│           │   ├── zh-CN/messages.po
-│           │   └── ja/messages.po
-│           ├── ui.i18n.ts
-│           ├── ui.styles.ts      # Official host CSS variables & layout styles
-│           ├── ui.template.ts    # Embedded single-file HTML/CSS/JS UI
-│           └── ui.resource.ts    # ui:// resource & global entrypoint
-└── tests/
-    └── skills.test.ts
-```
-
-## Development Commands
-
-```bash
-bun test        # Run unit tests (including update-wins & i18n checks)
-bun run build   # Bundle into cross-platform dist/index.mjs (for node)
-bun run start   # Run MCP stdio server directly with Bun
-```
-
-## Installation (Cross-Platform)
-
-This plugin uses `node` + `${PLUGIN_ROOT}/dist/index.mjs` with **no hardcoded paths**, so it works on Windows, macOS, and Linux.
-
-### Option 1: One-Line Installer (No `agy` CLI, `git`, or `bun` required)
-
-Antigravity Desktop App does not bundle the `agy` CLI by default, so you can install straight from the latest GitHub Release:
+Antigravity Desktop App does not bundle the `agy` CLI by default. This installs directly from the latest GitHub Release (no `agy` CLI, `git`, or `bun` required):
 
 **macOS / Linux:**
 
@@ -91,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/ins
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-Re-running the installer safely upgrades the plugin while preserving `settings.json`, `disabled-skills/`, and your custom `translations/*.json` files.
+Re-running the installer upgrades the plugin while preserving your `settings.json`, `disabled-skills/`, and custom `translations/*.json`.
 
 ### Option 2: Antigravity CLI
 
@@ -106,20 +54,99 @@ Copy or symlink this folder to:
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
 - **macOS / Linux**: `~/.gemini/config/plugins/agy-skills-setting`
 
-Open or reload Antigravity and look for **Built-in Skills** in the left sidebar. Toggle changes take effect in **new conversations**.
+Restart or reload Antigravity after installing.
 
-## Custom Translations & CLI
+## Usage
 
-- Click the top-right **gear menu → Add Language Pack** to open `<plugin-root>/translations/` in your OS file manager.
-- Drop `<locale>.json` packs into `translations/` (priority: **user → built-in → English original**). New languages must specify a non-empty `"label"`.
-- A toggleable helper skill (`agy-skills-setting-translation`) is pinned at the top of the list so you can turn it off when you don't need it.
-- CLI helpers:
+### Left Sidebar UI
+
+1. Open **Built-in Skills** from the left sidebar.
+2. Search, filter (`All` / `Enabled` / `Disabled`), and toggle individual skills or use **Enable Visible** / **Disable Visible**.
+3. Click a skill card to expand its full description; click outside (or press `Esc`) to collapse it.
+4. Changes take effect in **new conversations**.
+5. Open the top-right **gear menu** to switch **Language**, adjust **Font Size**, or click **Add Language Pack** to open `translations/` in your OS file manager.
+
+### Skill CLI
+
+Run the bundled CLI with Node.js (no Bun required):
+
+- **macOS / Linux**: `<plugin-root>` = `~/.gemini/config/plugins/agy-skills-setting`
+- **Windows (PowerShell)**: `<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-bun run cli --help
-bun run cli keys --json
-bun run cli template ko --label "한국어" --write
-bun run cli validate
+# View current toggle states (alias: status)
+node "<plugin-root>/dist/cli.mjs" list
+node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+
+# Enable or disable one or more skills
+node "<plugin-root>/dist/cli.mjs" enable memory theme
+node "<plugin-root>/dist/cli.mjs" disable memory theme
+
+# Set a single skill's state (on / off / true / false / 1 / 0)
+node "<plugin-root>/dist/cli.mjs" toggle memory off
 ```
 
-> **Note**: This plugin moves folders inside `~/.gemini/antigravity/builtin/skills/`. Antigravity updates may restore newer versions of disabled skills. When a newer official copy is detected, this plugin always keeps the official version and never overwrites it with an older backup.
+Changes take effect in **new conversations**.
+
+<details>
+<summary>Translation CLI Commands</summary>
+
+```bash
+node "<plugin-root>/dist/cli.mjs" --help
+node "<plugin-root>/dist/cli.mjs" keys --json
+node "<plugin-root>/dist/cli.mjs" keys --locale ko --json
+node "<plugin-root>/dist/cli.mjs" locales
+node "<plugin-root>/dist/cli.mjs" template ko --label "한국어" --write
+node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
+```
+
+</details>
+
+## Custom Translations
+
+Drop `<locale>.json` files into `<plugin-root>/translations/` (or click **gear menu → Add Language Pack**):
+
+- Resolution order: **user translation → built-in translation → English original**.
+- **New languages** (anything other than `en`, `zh-TW`, `zh-CN`, `ja`) must specify a non-empty `"label"`.
+- Skill entries keep exact `sourceName` and `sourceDescription` snapshots; if an upstream skill changes, it automatically falls back to the built-in translation or English original.
+- A toggleable helper skill (`agy-skills-setting-translation`) is pinned at the top of the skill list so you can turn it off whenever you don't need it.
+
+## Development
+
+```bash
+bun install        # Install dev dependencies
+bun run typecheck  # Type-check with TypeScript
+bun test           # Run unit tests
+bun run build      # Build dist/index.mjs and dist/cli.mjs
+bun run cli --help # Run CLI from source
+```
+
+<details>
+<summary>Project Structure</summary>
+
+```text
+├── assets/                   # README screenshot
+├── dist/                     # Bundled MCP server (index.mjs) and CLI (cli.mjs)
+├── skills/                   # Bundled toggleable helper skill
+├── translations/             # User-supplied <locale>.json language packs
+├── src/
+│   ├── cli.ts                # CLI entrypoint
+│   ├── index.ts              # MCP server entrypoint
+│   ├── shared/               # i18n, MCP stdio router, paths, open-folder, user translations
+│   └── features/
+│       ├── skills/           # Skill discovery, safe move, update-wins protection, MCP tools
+│       └── ui/               # Sidebar UI template, styles, and skill-card component
+├── tests/
+│   └── skills.test.ts
+├── install.sh                # macOS / Linux release installer
+├── install.ps1               # Windows release installer
+├── mcp_config.json
+├── plugin.json
+└── package.json
+```
+
+</details>
+
+## License
+
+[MIT](./LICENSE)
