@@ -75,11 +75,51 @@ bun run start   # 直接使用 Bun 启动 MCP stdio server
 
 本插件默认使用 `node` + `${PLUGIN_ROOT}/dist/index.mjs`，**不包含任何硬编码路径**，Windows / macOS / Linux 均可直接使用。
 
+### 方式一：一键安装脚本（免装 `agy` CLI、`git`、`bun`）
+
+Antigravity 桌面版默认未附带 `agy` CLI，可直接从 GitHub 最新 Release 自动下载安装：
+
+**macOS / Linux：**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.sh | sh
+```
+
+**Windows（PowerShell）：**
+
+```powershell
+irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
+```
+
+重跑脚本即可升级，会自动保留已有的 `settings.json`、`disabled-skills/` 与自定义的 `translations/*.json`。
+
+### 方式二：通过 Antigravity CLI
+
+```bash
+agy plugin install https://github.com/L1r1h28/agy-skills-setting
+```
+
+### 方式三：手动复制／链接
+
 将本项目文件夹复制或创建符号链接至：
 
 - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
 - **macOS / Linux**：`~/.gemini/config/plugins/agy-skills-setting`
 
 刷新或打开 Antigravity 后，即可在左侧边栏看到 **Built-in Skills** 入口。切换技能开关后，**新开对话**即可生效。
+
+## 自定义翻译与 CLI
+
+- 点击右上角 **齿轮 → 新增语言包**，会使用跨 OS 文件管理器打开 `<plugin-root>/translations/`。
+- 放入 `<locale>.json` 即可新增或覆盖翻译（优先级：**用户 → 内置 → 英文原文**）。新语言必须填写 `"label"`。
+- 列表最上方内置可独立开关的翻译助手技能（`agy-skills-setting-translation`），不需要时可直接关闭。
+- CLI 命令：
+
+```bash
+bun run cli --help
+bun run cli keys --json
+bun run cli template ko --label "한국어" --write
+bun run cli validate
+```
 
 > **提醒**：本工具会移动 `~/.gemini/antigravity/builtin/skills/` 内的文件夹。Antigravity 更新时可能会恢复新版内置技能；检测到同名新版时，插件一律保留官方新版，不会用旧备份覆盖。

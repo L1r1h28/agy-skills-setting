@@ -75,11 +75,51 @@ bun run start   # Run MCP stdio server directly with Bun
 
 This plugin uses `node` + `${PLUGIN_ROOT}/dist/index.mjs` with **no hardcoded paths**, so it works on Windows, macOS, and Linux.
 
+### Option 1: One-Line Installer (No `agy` CLI, `git`, or `bun` required)
+
+Antigravity Desktop App does not bundle the `agy` CLI by default, so you can install straight from the latest GitHub Release:
+
+**macOS / Linux:**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
+```
+
+Re-running the installer safely upgrades the plugin while preserving `settings.json`, `disabled-skills/`, and your custom `translations/*.json` files.
+
+### Option 2: Antigravity CLI
+
+```bash
+agy plugin install https://github.com/L1r1h28/agy-skills-setting
+```
+
+### Option 3: Manual Copy / Symlink
+
 Copy or symlink this folder to:
 
 - **Windows**: `%USERPROFILE%\.gemini\config\plugins\agy-skills-setting`
 - **macOS / Linux**: `~/.gemini/config/plugins/agy-skills-setting`
 
 Open or reload Antigravity and look for **Built-in Skills** in the left sidebar. Toggle changes take effect in **new conversations**.
+
+## Custom Translations & CLI
+
+- Click the top-right **gear menu → Add Language Pack** to open `<plugin-root>/translations/` in your OS file manager.
+- Drop `<locale>.json` packs into `translations/` (priority: **user → built-in → English original**). New languages must specify a non-empty `"label"`.
+- A toggleable helper skill (`agy-skills-setting-translation`) is pinned at the top of the list so you can turn it off when you don't need it.
+- CLI helpers:
+
+```bash
+bun run cli --help
+bun run cli keys --json
+bun run cli template ko --label "한국어" --write
+bun run cli validate
+```
 
 > **Note**: This plugin moves folders inside `~/.gemini/antigravity/builtin/skills/`. Antigravity updates may restore newer versions of disabled skills. When a newer official copy is detected, this plugin always keeps the official version and never overwrites it with an older backup.

@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+
+      - name: Package release archives
+        run: |
+          mkdir -p stage release
+          cp plugin.json mcp_config.json LICENSE README.md README.zh-TW.md README.zh-CN.md README.ja.md stage/
+          cp -r dist skills translations stage/
+          (cd stage && tar -czf ../release/agy-skills-setting.tar.gz .)
+          (cd stage && zip -r ../release/agy-skills-setting.zip .)
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            release/agy-skills-setting.tar.gz \
+            release/agy-skills-setting.zip \
+            --generate-notes
