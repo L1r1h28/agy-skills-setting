@@ -1,13 +1,28 @@
 ---
 name: agy-skills-setting-translation
 description: >-
-  Add, update, or validate custom natural-language translation packs for the
-  agy-skills-setting plugin (UI strings, components, and detected built-in
-  skills). Use when translating this plugin into a new language or overriding
+  Manage agy-skills-setting skill toggles (list/enable/disable/toggle) and add,
+  update, or validate custom natural-language translation packs (UI strings,
+  components, and detected built-in skills). Use when checking or toggling
+  skills via CLI, translating this plugin into a new language, or overriding
   existing translations under translations/.
 ---
 
-# Adding Translations for `agy-skills-setting`
+# `agy-skills-setting` CLI Guide
+
+## Skill Toggles (CLI)
+
+Check current toggle states or enable/disable skills (changes apply to new conversations):
+
+```bash
+bun run cli list
+bun run cli list --filter disabled --json
+bun run cli enable <dirName...>
+bun run cli disable <dirName...>
+bun run cli toggle <dirName> on   # or: off / true / false
+```
+
+## Adding Translations
 
 User-supplied language packs live in `<plugin-root>/translations/<locale>.json`.
 Resolution order is **user translation → built-in translation → English original**.

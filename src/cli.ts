@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { listBuiltInSkills } from './features/skills/skill.fs.ts';
+import { listBuiltInSkills, setSkillEnabled } from './features/skills/skill.fs.ts';
 import { SKILL_CATALOGS } from './features/skills/skill.i18n.ts';
 import { SKILL_TRANSLATIONS } from './features/ui/skill-card/skill-card.i18n.ts';
 import { UI_CATALOGS } from './features/ui/ui.i18n.ts';
@@ -25,12 +25,25 @@ function collectKnownUiKeys(): string[] {
 }
 
 function printHelp(): void {
-  console.log(`agy-skills-setting CLI — manage user language packs and inspect translatable keys
+  console.log(`agy-skills-setting CLI — manage skill toggles and user language packs
 
 Usage:
   bun run cli <command> [options]
 
 Commands:
+  list, status              Show current skill toggle states
+    --filter <all|enabled|disabled>  Filter skills by state (default: all)
+    --json                  Output structured JSON
+
+  enable <dirName...>       Enable one or more skills
+    --json                  Output structured JSON
+
+  disable <dirName...>      Disable one or more skills
+    --json                  Output structured JSON
+
+  toggle <dirName> <on|off> Set a single skill's state (on/off/true/false)
+    --json                  Output structured JSON
+
   keys                      List translatable UI keys and detected skills
     --scope <ui|skills|all> Filter output scope (default: all)
     --locale <code>         Include existing translation status for a locale
@@ -324,6 +337,124 @@ async function cmdValidate(
   }
 }
 
+async function cmdList(flags: Record<string, string | boolean>): Promise<void> {
+  const paths = resolveSkillPaths();
+  const filterRaw = typeof flags['--filter'] === 'string' ? flags['--filter'].toLowerCase() : 'all';
+  if (filterRaw !== 'all' && filterRaw !== 'enabled' && filterRaw !== 'disabled') {
+    console.error('Error: --filter must be one of: all, enabled, disabled');
+    process.exit(1);
+  }
+
+  const state = await listBuiltInSkills(paths, { reconcile: true });
+  const skills = state.skills.filter((skill) => {
+    if (filterRaw === 'enabled') return skill.enabled;
+    if (filterRaw === 'disabled') return !skill.enabled;
+    return true;
+  });
+
+  if (flags['--json']) {
+    console.log(
+      JSON.stringify(
+        {
+          total: state.total,
+          enabledCount: state.enabledCount,
+          disabledCount: state.disabledCount,
+          autoDisabled: state.autoDisabled,
+          filter: filterRaw,
+          skills,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  console.log(
+    `Skills: ${state.total} total (${state.enabledCount} enabled, ${state.disabledCount} disabled)`,
+  );
+  if (state.autoDisabled.length > 0) {
+    console.log(`Auto-moved back to disabled: ${state.autoDisabled.join(', ')}`);
+  }
+  for (const skill of skills) {
+    const mark = skill.enabled ? '[ON ]' : '[OFF]';
+    const tag = skill.source === 'plugin' ? ' (plugin)' : '';
+    console.log(`  ${mark} ${skill.dirName}${tag}`);
+  }
+}
+
+async function cmdSetEnabled(
+  dirNames: string[],
+  enabled: boolean,
+  flags: Record<string, string | boolean>,
+): Promise<void> {
+  if (dirNames.length === 0) {
+    console.error(
+      `Error: at least one skill dirName is required. Example: bun run cli ${enabled ? 'enable' : 'disable'} memory`,
+    );
+    process.exit(1);
+  }
+
+  const paths = resolveSkillPaths();
+  const results: Array<{ dirName: string; ok: boolean; action?: string; error?: string }> = [];
+
+  for (const dirName of dirNames) {
+    try {
+      const res = await setSkillEnabled(paths, dirName, enabled);
+      results.push({ dirName, ok: true, action: res.action });
+    } catch (error) {
+      results.push({
+        dirName,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (flags['--json']) {
+    console.log(JSON.stringify({ enabled, results }, null, 2));
+  } else {
+    for (const r of results) {
+      if (r.ok) {
+        console.log(`[OK] ${r.dirName}: ${r.action}`);
+      } else {
+        console.error(`[FAIL] ${r.dirName}: ${r.error}`);
+      }
+    }
+  }
+
+  if (results.some((r) => !r.ok)) {
+    process.exit(1);
+  }
+}
+
+async function cmdToggle(
+  positionals: string[],
+  flags: Record<string, string | boolean>,
+): Promise<void> {
+  const dirName = positionals[0]?.trim() ?? '';
+  const rawValue = positionals[1]?.trim().toLowerCase() ?? '';
+  let enabled: boolean | undefined;
+
+  if (rawValue === 'on' || rawValue === 'true' || rawValue === 'enable' || rawValue === '1') {
+    enabled = true;
+  } else if (
+    rawValue === 'off' ||
+    rawValue === 'false' ||
+    rawValue === 'disable' ||
+    rawValue === '0'
+  ) {
+    enabled = false;
+  }
+
+  if (!dirName || enabled === undefined) {
+    console.error('Error: usage: bun run cli toggle <dirName> <on|off|true|false>');
+    process.exit(1);
+  }
+
+  await cmdSetEnabled([dirName], enabled, flags);
+}
+
 async function main(): Promise<void> {
   const { positionals, flags } = parseFlags(process.argv.slice(2));
   const command = positionals[0];
@@ -335,6 +466,19 @@ async function main(): Promise<void> {
 
   const rest = positionals.slice(1);
   switch (command) {
+    case 'list':
+    case 'status':
+      await cmdList(flags);
+      break;
+    case 'enable':
+      await cmdSetEnabled(rest, true, flags);
+      break;
+    case 'disable':
+      await cmdSetEnabled(rest, false, flags);
+      break;
+    case 'toggle':
+      await cmdToggle(rest, flags);
+      break;
     case 'keys':
     case 'list-keys':
       await cmdKeys(flags);
