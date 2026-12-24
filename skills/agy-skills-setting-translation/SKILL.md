@@ -10,10 +10,16 @@ description: >-
 
 # `agy-skills-setting` CLI Guide
 
+`<plugin-root>` default paths (no Bun or `src/` required for release installs):
+
+- **macOS / Linux**: `~/.gemini/config/plugins/agy-skills-setting`
+- **Windows (PowerShell)**: `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
+
+In the examples below, replace `<plugin-root>` with the path above (or use `bun run cli` when working inside the source repo).
+
 ## Skill Toggles (CLI)
 
-Check current toggle states or enable/disable skills (changes apply to new conversations).
-Use `node "<plugin-root>/dist/cli.mjs"` in release installs (no Bun needed) or `bun run cli` in the source repo:
+Check current toggle states or enable/disable skills (changes apply to new conversations):
 
 ```bash
 node "<plugin-root>/dist/cli.mjs" list
@@ -39,26 +45,26 @@ Resolution order is **user translation → built-in translation → English orig
 
 1. Inspect CLI options and list translatable keys:
    ```bash
-   bun run cli --help
-   bun run cli keys --json
+   node "<plugin-root>/dist/cli.mjs" --help
+   node "<plugin-root>/dist/cli.mjs" keys --json
    ```
    To check what is missing for a specific locale:
    ```bash
-   bun run cli keys --locale ko --json
+   node "<plugin-root>/dist/cli.mjs" keys --locale ko --json
    ```
 
 2. Scaffold a starter file (required `--label` for new languages):
    ```bash
-   bun run cli template ko --label "한국어" --write
+   node "<plugin-root>/dist/cli.mjs" template ko --label "한국어" --write
    ```
    This writes `<plugin-root>/translations/ko.json` with all UI/backend keys and all currently detected built-in skills pre-populated with exact `sourceName` and `sourceDescription`.
 
-3. Fill in the translations inside `translations/<locale>.json` (only `ui` strings and each skill's `name` / short `description`).
+3. Fill in the translations inside `<plugin-root>/translations/<locale>.json` (only `ui` strings and each skill's `name` / short `description`).
 
 4. Validate the language pack:
    ```bash
-   bun run cli validate translations/ko.json
-   bun run cli locales
+   node "<plugin-root>/dist/cli.mjs" validate "<plugin-root>/translations/ko.json"
+   node "<plugin-root>/dist/cli.mjs" locales
    ```
    Fix any `ERROR` lines (missing `label`, invalid JSON, missing `sourceName`/`sourceDescription`) and review any `WARN` lines (placeholder mismatch or stale skill snapshot).
 
