@@ -1,0 +1,14 @@
+# Runtime state (never commit disabled official skills or user preferences)
+disabled-skills/
+settings.json
+
+# Optional standalone compiled binaries
+bin/
+
+# Dependencies & logs
+node_modules/
+*.log
+
+# OS metadata
+.DS_Store
+Thumbs.db

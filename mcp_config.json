@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "manager": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/dist/index.mjs"
+      ],
+      "env": {
+        "AGY_SKILLS_PLUGIN_ROOT": "${PLUGIN_ROOT}"
+      }
+    }
+  }
+}

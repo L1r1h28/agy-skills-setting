@@ -1,0 +1,398 @@
+{
+  "agy-skills-setting-translation": {
+    "sourceName": "agy-skills-setting-translation",
+    "sourceDescription": "Add, update, or validate custom natural-language translation packs for the agy-skills-setting plugin (UI strings, components, and detected built-in skills). Use when translating this plugin into a new language or overriding existing translations under translations/.",
+    "translations": {
+      "zh-TW": {
+        "name": "技能管理器翻譯工具",
+        "description": "為 agy-skills-setting 新增、更新或驗證任意語言的自訂翻譯包（UI 字串與偵測到的內建技能）。"
+      },
+      "zh-CN": {
+        "name": "技能管理器翻译工具",
+        "description": "为 agy-skills-setting 新增、更新或验证任意语言的自定义翻译包（UI 字符串与检测到的内置技能）。"
+      },
+      "ja": {
+        "name": "スキル管理ツール翻訳",
+        "description": "agy-skills-setting プラグイン向けに任意の言語のカスタム翻訳パック（UI・組み込みスキル）を追加・更新・検証します。"
+      }
+    }
+  },
+  "agy-customizations": {
+    "sourceName": "agy-customizations",
+    "sourceDescription": "Comprehensive guide and reference for the Antigravity Customization System. Use to explain how customizations work, their loading priority, discovery mechanisms, and to guide the creation of skills, rules, plugins, hooks, and MCP servers.",
+    "translations": {
+      "zh-TW": {
+        "name": "自訂系統指南",
+        "description": "Antigravity 自訂系統完整指南，涵蓋載入優先順序、探索機制，以及建立技能、規則、插件、Hook 與 MCP 伺服器。"
+      },
+      "zh-CN": {
+        "name": "自定义系统指南",
+        "description": "Antigravity 自定义系统完整指南，涵盖加载优先级、发现机制，以及创建技能、规则、插件、Hook 与 MCP 服务器。"
+      },
+      "ja": {
+        "name": "カスタマイズガイド",
+        "description": "Antigravity カスタマイズシステムの総合ガイド。読み込み優先順位や検出手順、スキル・ルール・プラグイン・フック・MCP の作成方法を案内します。"
+      }
+    }
+  },
+  "antigravity_guide": {
+    "sourceName": "antigravity-guide",
+    "sourceDescription": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+    "translations": {
+      "zh-TW": {
+        "name": "Antigravity 指南",
+        "description": "Google Antigravity（CLI、App、IDE、擴充功能、SDK）操作與文件查詢指南，涵蓋功能、模型、方案、定價、配額與版本更新。"
+      },
+      "zh-CN": {
+        "name": "Antigravity 指南",
+        "description": "Google Antigravity（CLI、App、IDE、扩展、SDK）操作与文档查询指南，涵盖功能、模型、方案、定价、配额与版本更新。"
+      },
+      "ja": {
+        "name": "Antigravity ガイド",
+        "description": "Google Antigravity（CLI、App、IDE、拡張機能、SDK）の案内と最新ドキュメント参照。機能・モデル・料金・クォータ・更新情報に対応します。"
+      }
+    }
+  },
+  "automation": {
+    "sourceName": "automation",
+    "sourceDescription": "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.",
+    "translations": {
+      "zh-TW": {
+        "name": "排程自動化",
+        "description": "設計、建立、驗證與排錯背景排程自動化任務的互動指南，亦可用 /automation 觸發。"
+      },
+      "zh-CN": {
+        "name": "定时自动化",
+        "description": "设计、创建、验证和排查后台定时自动化任务的交互指南，也可通过 /automation 触发。"
+      },
+      "ja": {
+        "name": "スケジュール自動化",
+        "description": "定期実行のバックグラウンド自動化を設計・作成・検証・トラブルシューティングするガイド。/automation でも起動します。"
+      }
+    }
+  },
+  "conversations": {
+    "sourceName": "conversations",
+    "sourceDescription": "Manage local Antigravity conversations programmatically over HTTP+JSON: create a new conversation (with an optional initial prompt), list conversations, read conversation metadata and run state, rename, archive, pin, star, tag, or group conversations, and delete conversations. Use when the user asks to list, rename, pin, star, archive, delete, or start conversations, including the current one, or when a script, plugin, or automation needs to manage conversations outside of subagent tool calls.",
+    "translations": {
+      "zh-TW": {
+        "name": "對話管理 API",
+        "description": "透過 HTTP+JSON 程式化管理本機對話：建立、查詢、重新命名、封存、釘選、標星、標籤、分組與刪除。"
+      },
+      "zh-CN": {
+        "name": "对话管理 API",
+        "description": "通过 HTTP+JSON 编程管理本地对话：创建、查询、重命名、归档、置顶、加星、标签、分组与删除。"
+      },
+      "ja": {
+        "name": "会話管理 API",
+        "description": "HTTP+JSON でローカル会話を管理します。作成・一覧取得・名前変更・アーカイブ・ピン留め・スター・タグ・グループ・削除に対応。"
+      }
+    }
+  },
+  "document_deliverables": {
+    "sourceName": "document_deliverables",
+    "sourceDescription": "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don't use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.",
+    "translations": {
+      "zh-TW": {
+        "name": "文件產出與驗證",
+        "description": "建立、編輯與驗證試算表 (.xlsx)、文件 (.docx)、簡報 (.pptx) 與 PDF 檔案。"
+      },
+      "zh-CN": {
+        "name": "文档产出与验证",
+        "description": "创建、编辑与验证电子表格 (.xlsx)、文档 (.docx)、演示文稿 (.pptx) 与 PDF 文件。"
+      },
+      "ja": {
+        "name": "ドキュメント作成・検証",
+        "description": "表計算 (.xlsx)、文書 (.docx)、スライド (.pptx)、PDF (.pdf) を作成・編集・検証します。"
+      }
+    }
+  },
+  "generative_ui": {
+    "sourceName": "generative_ui",
+    "sourceDescription": "How to render rich interactive HTML widgets inline in the chat or as standalone artifacts. Use this skill when you want to show the user diagrams, data visualizations, interactive controls, educational walkthroughs, or any rich visual content beyond plain text and markdown.",
+    "translations": {
+      "zh-TW": {
+        "name": "互動式 HTML 介面",
+        "description": "在對話中或作為獨立成品呈現圖表、資料視覺化與互動控制項等 HTML 小工具。"
+      },
+      "zh-CN": {
+        "name": "交互式 HTML 界面",
+        "description": "在对话中或作为独立产物呈现图表、数据可视化与交互控件等 HTML 小组件。"
+      },
+      "ja": {
+        "name": "インタラクティブ UI",
+        "description": "図解・データ可視化・操作パネルなどの HTML ウィジェットをチャット内やアーティファクトとして描画します。"
+      }
+    }
+  },
+  "mcp-app-development": {
+    "sourceName": "mcp-app-development",
+    "sourceDescription": "Build, package, and debug MCP Apps for Antigravity: MCP server tools whose results render as interactive UI in the conversation, in the side pane, or full-page from the sidebar. Use when adding a UI to an MCP tool, building or theming the app itself, packaging it as a plugin, or debugging an app that doesn't render or behave as expected.",
+    "translations": {
+      "zh-TW": {
+        "name": "MCP App 開發",
+        "description": "建立、打包與除錯 Antigravity MCP Apps，讓工具結果以互動介面呈現於對話、側邊欄或全頁。"
+      },
+      "zh-CN": {
+        "name": "MCP App 开发",
+        "description": "构建、打包与调试 Antigravity MCP Apps，使工具结果以交互界面呈现在对话、侧边栏或全页。"
+      },
+      "ja": {
+        "name": "MCP App 開発",
+        "description": "会話・サイドペイン・全画面でインタラクティブ UI を描画する Antigravity 向け MCP App を開発・パッケージング・デバッグします。"
+      }
+    }
+  },
+  "memory": {
+    "sourceName": "memory",
+    "sourceDescription": "Review, understand, update, or delete what the agent remembers across chats.",
+    "translations": {
+      "zh-TW": {
+        "name": "跨對話記憶",
+        "description": "檢視、理解、更新或刪除代理人在跨對話中所記住的資訊。"
+      },
+      "zh-CN": {
+        "name": "跨对话记忆",
+        "description": "查看、理解、更新或删除代理在跨对话中记住的信息。"
+      },
+      "ja": {
+        "name": "メモリ管理",
+        "description": "会話をまたいでエージェントが記憶している内容を確認・更新・削除します。"
+      }
+    }
+  },
+  "migrate-agent-settings": {
+    "sourceName": "migrate-agent-settings",
+    "sourceDescription": "Migrates the user's MCP servers, skills, slash commands, subagents, and instruction files from other coding agents (Claude Code, Codex, Cursor, Gemini CLI) into one new Antigravity plugin. Use when the user wants to bring over, import, or migrate their setup or config from another agent or tool. Don't use for installing Marketplace plugins or authoring a new plugin from scratch (use the plugin skill).",
+    "translations": {
+      "zh-TW": {
+        "name": "遷移代理人設定",
+        "description": "將 Claude Code、Codex、Cursor 或 Gemini CLI 的 MCP、技能、指令與設定遷移為新的 Antigravity 插件。"
+      },
+      "zh-CN": {
+        "name": "迁移代理设置",
+        "description": "将 Claude Code、Codex、Cursor 或 Gemini CLI 的 MCP、技能、指令与配置迁移为新的 Antigravity 插件。"
+      },
+      "ja": {
+        "name": "エージェント設定移行",
+        "description": "Claude Code・Codex・Cursor・Gemini CLI の MCP・スキル・設定を新しい Antigravity プラグインへ移行します。"
+      }
+    }
+  },
+  "migrate-workflows": {
+    "sourceName": "migrate-workflows",
+    "sourceDescription": "Automatically migrate legacy workflows to modern skills across global and workspace configurations. Scans for existing workflows, creates target SKILL.md files, and safely archives old workflow files.",
+    "translations": {
+      "zh-TW": {
+        "name": "遷移舊版工作流",
+        "description": "掃描全域與工作區中的舊版工作流，自動轉換為現代 Skill（SKILL.md）並安全封存舊檔。"
+      },
+      "zh-CN": {
+        "name": "迁移旧版工作流",
+        "description": "扫描全局与工作区中的旧版工作流，自动转换为现代 Skill（SKILL.md）并安全归档旧文件。"
+      },
+      "ja": {
+        "name": "ワークフロー移行",
+        "description": "グローバルやワークスペースの旧ワークフローを検出し、SKILL.md へ自動変換して旧ファイルを安全にアーカイブします。"
+      }
+    }
+  },
+  "permissioned-github": {
+    "sourceName": "permissioned-github",
+    "sourceDescription": "Guidelines for interacting with GitHub and request permissions from the user when commands fail due to restrictions in the agent environment.",
+    "translations": {
+      "zh-TW": {
+        "name": "GitHub 權限操作指南",
+        "description": "與 GitHub 互動的準則，以及指令因環境權限受限失敗時向使用者請求授權的流程。"
+      },
+      "zh-CN": {
+        "name": "GitHub 权限操作指南",
+        "description": "与 GitHub 交互的准则，以及命令因环境权限受限失败时向用户请求授权的流程。"
+      },
+      "ja": {
+        "name": "GitHub 権限ガイド",
+        "description": "GitHub 操作のガイドラインと、環境制限でコマンドが失敗した際にユーザーへ権限を依頼する手順。"
+      }
+    }
+  },
+  "plugin": {
+    "sourceName": "plugin",
+    "sourceDescription": "How to manage and create plugins — namespaced bundles of skills, agents, rules, MCP servers and hooks that install, enable and disable as a single unit. Use this skill when the user wants to enable, disable, install or uninstall a plugin, when they want to create a new plugin, or when a new customization should be packaged into a plugin rather than left loose. Also triggered by the /plugin slash command. Don't use for the underlying customization system itself — discovery roots, loading priority, or authoring a standalone skill, agent, rule, hook or MCP server outside a plugin; see the customizations guide skill for those.",
+    "translations": {
+      "zh-TW": {
+        "name": "插件管理與建立",
+        "description": "管理、安裝、啟停與建立插件（打包技能、代理人、規則、MCP 與 Hook），亦可用 /plugin 觸發。"
+      },
+      "zh-CN": {
+        "name": "插件管理与创建",
+        "description": "管理、安装、启停与创建插件（打包技能、代理、规则、MCP 与 Hook），也可通过 /plugin 触发。"
+      },
+      "ja": {
+        "name": "プラグイン管理・作成",
+        "description": "スキル・エージェント・ルール・MCP・フックをまとめたプラグインの管理・作成を行います。/plugin でも起動します。"
+      }
+    }
+  },
+  "run-workflow": {
+    "sourceName": "run-workflow",
+    "sourceDescription": "How to write and run a dynamic workflow script with the `run_workflow` tool: a Python script that orchestrates many agents with `agent`, `parallel`, `pipeline`, and `phase`. Use when a task splits into many independent or staged pieces of agent work (fan out over files, modules, bugs, or review angles, then aggregate), or when the user asks for a workflow. Don't use for a single delegated task (use a subagent) or for legacy workflow files (see migrate-workflows).",
+    "translations": {
+      "zh-TW": {
+        "name": "動態工作流腳本",
+        "description": "使用 run_workflow 撰寫與執行 Python 腳本，協調多個代理人平行或分階段完成任務。"
+      },
+      "zh-CN": {
+        "name": "动态工作流脚本",
+        "description": "使用 run_workflow 编写与运行 Python 脚本，协调多个代理并行或分阶段完成任务。"
+      },
+      "ja": {
+        "name": "動的ワークフロー",
+        "description": "run_workflow で Python スクリプトを実行し、複数エージェントを並列・段階的に協調させます。"
+      }
+    }
+  },
+  "native_swarm": {
+    "sourceName": "swarm",
+    "sourceDescription": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群協作",
+        "description": "（預覽且高配額）啟動多個代理人透過共用留言板平行協作完成單一任務。"
+      },
+      "zh-CN": {
+        "name": "蜂群协作",
+        "description": "（预览且高配额）启动多个代理通过共享留言板并行协作完成单个任务。"
+      },
+      "ja": {
+        "name": "スウォーム協調",
+        "description": "（プレビュー・クォータ消費大）複数のエージェントが共有ボード上で並列協働してタスクを進めます。"
+      }
+    }
+  },
+  "native_swarm_coordination": {
+    "sourceName": "swarm",
+    "sourceDescription": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群協作（協調）",
+        "description": "（預覽且高配額）啟動多個代理人透過共用留言板平行協作完成單一任務。"
+      },
+      "zh-CN": {
+        "name": "蜂群协作（协调）",
+        "description": "（预览且高配额）启动多个代理通过共享留言板并行协作完成单个任务。"
+      },
+      "ja": {
+        "name": "スウォーム協調（調整）",
+        "description": "（プレビュー・クォータ消費大）複数のエージェントが共有ボード上で並列協働してタスクを進めます。"
+      }
+    }
+  },
+  "native_swarm_sizing": {
+    "sourceName": "swarm",
+    "sourceDescription": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群協作（規模）",
+        "description": "（預覽且高配額）啟動多個代理人透過共用留言板平行協作完成單一任務。"
+      },
+      "zh-CN": {
+        "name": "蜂群协作（规模）",
+        "description": "（预览且高配额）启动多个代理通过共享留言板并行协作完成单个任务。"
+      },
+      "ja": {
+        "name": "スウォーム協調（規模）",
+        "description": "（プレビュー・クォータ消費大）複数のエージェントが共有ボード上で並列協働してタスクを進めます。"
+      }
+    }
+  },
+  "swarm_monitor": {
+    "sourceName": "swarm_monitor",
+    "sourceDescription": "ONLY for the native-swarm worker whose brief says it is the monitor. On a timer, it checks whether the whole swarm has stalled and calls on the one member who can unstick it. Coordinators and other workers: do not load this.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群停滯監控",
+        "description": "僅供被指派為監控者的原生蜂群成員使用，定時檢查整體是否停滯並喚醒對應成員。"
+      },
+      "zh-CN": {
+        "name": "蜂群停滞监控",
+        "description": "仅供被指派为监控者的原生蜂群成员使用，定时检查整体是否停滞并唤醒对应成员。"
+      },
+      "ja": {
+        "name": "スウォーム監視",
+        "description": "監視役に指定されたネイティブスウォームのワーカー専用。全体の停滞を定期確認し、必要なメンバーを呼び出します。"
+      }
+    }
+  },
+  "swarm_narrator": {
+    "sourceName": "swarm_narrator",
+    "sourceDescription": "ONLY for the native-swarm worker whose brief says it is the narrator. It watches the board and keeps the facts behind the user's Overview (view.json) current. Coordinators and other workers: do not load this.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群總覽敘事",
+        "description": "僅供被指派為敘事者的原生蜂群成員使用，負責更新使用者總覽頁面（view.json）。"
+      },
+      "zh-CN": {
+        "name": "蜂群总览叙事",
+        "description": "仅供被指派为叙事者的原生蜂群成员使用，负责更新用户总览页面（view.json）。"
+      },
+      "ja": {
+        "name": "スウォーム概要記録",
+        "description": "ナレーター役に指定されたネイティブスウォームのワーカー専用。ボードを監視し Overview（view.json）を更新します。"
+      }
+    }
+  },
+  "swarm_pane": {
+    "sourceName": "swarm_pane",
+    "sourceDescription": "ONLY for the coordinator of an active /swarm session. What the coordinator writes so the Swarm UI's Overview can show the swarm's goal, its groups of work and a screenshot timeline; load it before you brief and add the first workers. Outside /swarm, do not load this.",
+    "translations": {
+      "zh-TW": {
+        "name": "蜂群面板總覽",
+        "description": "僅供 /swarm 協調者使用，用於設定 Swarm UI 總覽的目標、工作分組與截圖時間軸。"
+      },
+      "zh-CN": {
+        "name": "蜂群面板总览",
+        "description": "仅供 /swarm 协调者使用，用于设置 Swarm UI 总览的目标、工作分组与截图时间轴。"
+      },
+      "ja": {
+        "name": "スウォーム概要パネル",
+        "description": "/swarm のコーディネーター専用。Swarm UI 概要の目標・作業グループ・スクリーンショット履歴を構成します。"
+      }
+    }
+  },
+  "theme": {
+    "sourceName": "theme",
+    "sourceDescription": "Create, customize, and package UI theme plugins (color palettes, syntax highlighting, and optional Home and Chat wallpapers). Use when the user types /theme or asks to create, make, customize, change, tune, or fix a UI theme, restyle how the app looks, pick custom colors, or add a Home or Chat wallpaper. Don't use for general plugin lifecycle (use plugin) or styling standalone web apps.",
+    "translations": {
+      "zh-TW": {
+        "name": "UI 主題插件",
+        "description": "建立、自訂與打包 UI 主題插件（配色、語法醒目提示與桌布），亦可用 /theme 觸發。"
+      },
+      "zh-CN": {
+        "name": "UI 主题插件",
+        "description": "创建、自定义与打包 UI 主题插件（配色、语法高亮与壁纸），也可通过 /theme 触发。"
+      },
+      "ja": {
+        "name": "UI テーマプラグイン",
+        "description": "配色・シンタックスハイライト・壁紙を含む UI テーマプラグインを作成・調整・パッケージングします。/theme でも起動します。"
+      }
+    }
+  },
+  "ui-plugin-navigation": {
+    "sourceName": "ui-plugin-navigation",
+    "sourceDescription": "Discover UI plugin panels relevant to the current task and surface a one-click pill in chat to open (toggle) them in the side pane. Use when a running UI plugin's panel would help with what the user is doing, or right after the user enables a new UI plugin pane and a shortcut to open it is handy.",
+    "translations": {
+      "zh-TW": {
+        "name": "UI 插件導覽",
+        "description": "探索與目前任務相關的 UI 插件面板，並在對話中提供一鍵開啟側邊面板的按鈕。"
+      },
+      "zh-CN": {
+        "name": "UI 插件导航",
+        "description": "发现与当前任务相关的 UI 插件面板，并在对话中提供一键打开侧边面板的按钮。"
+      },
+      "ja": {
+        "name": "UI プラグイン案内",
+        "description": "現在の作業に合う UI プラグインパネルを見つけ、チャット内にサイドペインを開くワンクリックボタンを表示します。"
+      }
+    }
+  }
+}

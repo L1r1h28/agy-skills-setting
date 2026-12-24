@@ -1,0 +1,15 @@
+msgid ""
+msgstr ""
+"Language: zh-TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
+msgstr "偵測到官方重新出現 {count} 個技能，已依你的設定自動移回停用：{names}"
+
+msgid "Built-in skill \"{dirName}\" was not found."
+msgstr "找不到內建技能「{dirName}」。"
+
+msgid "Failed to update {failed} skill(s): {errors}"
+msgstr "更新失敗（共 {failed} 項）：{errors}"
