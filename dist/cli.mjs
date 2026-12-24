@@ -245,6 +245,12 @@ function tSkill(locale, source, params) {
 // src/features/skills/skill.settings.ts
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname as dirname2 } from "node:path";
+function normalizeLocaleSetting(value) {
+  if (typeof value !== "string")
+    return;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
 function normalizeFontSize(value) {
   if (value === "sm" || value === "md" || value === "lg") {
     return value;
@@ -256,9 +262,11 @@ async function loadSettings(settingsFilePath) {
     const raw = await readFile(settingsFilePath, "utf8");
     const parsed = JSON.parse(raw);
     const disabledSkills = Array.isArray(parsed.disabledSkills) ? Array.from(new Set(parsed.disabledSkills.filter((name) => typeof name === "string" && name.trim().length > 0))).sort((a, b) => a.localeCompare(b, "en")) : [];
+    const locale = normalizeLocaleSetting(parsed.locale);
     return {
       disabledSkills,
-      fontSize: normalizeFontSize(parsed.fontSize)
+      fontSize: normalizeFontSize(parsed.fontSize),
+      ...locale ? { locale } : {}
     };
   } catch {
     return {
@@ -269,9 +277,11 @@ async function loadSettings(settingsFilePath) {
 }
 async function saveSettings(settingsFilePath, settings) {
   await mkdir(dirname2(settingsFilePath), { recursive: true });
+  const locale = normalizeLocaleSetting(settings.locale);
   const payload = {
     disabledSkills: Array.from(new Set(settings.disabledSkills)).sort((a, b) => a.localeCompare(b, "en")),
-    fontSize: normalizeFontSize(settings.fontSize)
+    fontSize: normalizeFontSize(settings.fontSize),
+    ...locale ? { locale } : {}
   };
   await writeFile(settingsFilePath, `${JSON.stringify(payload, null, 2)}
 `, "utf8");
@@ -436,6 +446,7 @@ async function listBuiltInSkills(paths, options) {
     disabledCount: skills.length - enabledCount,
     autoDisabled,
     fontSize: settings.fontSize,
+    ...settings.locale ? { locale: settings.locale } : {},
     skills
   };
 }

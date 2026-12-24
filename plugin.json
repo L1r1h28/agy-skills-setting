@@ -2,7 +2,7 @@
   "name": "agy-skills-setting",
   "displayName": "Built-in Skills Manager",
   "description": "Manage Antigravity built-in skills from a full-page left sidebar view to reduce default context size.",
-  "version": "0.1.2",
+  "version": "0.1.0",
   "suggestedPrompts": [
     "Open Built-in Skills Manager"
   ]

@@ -6,6 +6,13 @@ export type FontSizeSetting = 'sm' | 'md' | 'lg';
 export interface PluginSettings {
   disabledSkills: string[];
   fontSize: FontSizeSetting;
+  locale?: string;
+}
+
+export function normalizeLocaleSetting(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
 }
 
 export function normalizeFontSize(value: unknown): FontSizeSetting {
@@ -28,9 +35,11 @@ export async function loadSettings(settingsFilePath: string): Promise<PluginSett
           ),
         ).sort((a, b) => a.localeCompare(b, 'en'))
       : [];
+    const locale = normalizeLocaleSetting(parsed.locale);
     return {
       disabledSkills,
       fontSize: normalizeFontSize(parsed.fontSize),
+      ...(locale ? { locale } : {}),
     };
   } catch {
     // Missing or unreadable settings file defaults to empty (all skills enabled, medium font).
@@ -46,11 +55,13 @@ export async function saveSettings(
   settings: PluginSettings,
 ): Promise<void> {
   await mkdir(dirname(settingsFilePath), { recursive: true });
+  const locale = normalizeLocaleSetting(settings.locale);
   const payload: PluginSettings = {
     disabledSkills: Array.from(new Set(settings.disabledSkills)).sort((a, b) =>
       a.localeCompare(b, 'en'),
     ),
     fontSize: normalizeFontSize(settings.fontSize),
+    ...(locale ? { locale } : {}),
   };
   await writeFile(settingsFilePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
 }

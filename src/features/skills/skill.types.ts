@@ -24,6 +24,7 @@ export interface ListSkillsResult {
   /** Skills that reappeared in builtin/skills/ and were auto-moved back to disabled-skills/. */
   autoDisabled: string[];
   fontSize: FontSizeSetting;
+  locale?: string;
   skills: SkillRecord[];
 }
 

@@ -171,6 +171,7 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
         query: '',
         busy: false,
         locale: normalizeLocale(navigator.language),
+        hasSavedLocale: false,
         fontSize: 'md',
         expandedDirName: null,
       };
@@ -261,7 +262,7 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
         if (ctx.theme === 'dark' || ctx.theme === 'light') {
           document.documentElement.setAttribute('data-theme', ctx.theme);
         }
-        if (typeof ctx.locale === 'string' && ctx.locale) {
+        if (typeof ctx.locale === 'string' && ctx.locale && !state.hasSavedLocale) {
           state.locale = normalizeLocale(ctx.locale);
           applyStaticLocale();
         }
@@ -365,6 +366,11 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         if (nextState.fontSize) {
           applyFontSize(nextState.fontSize);
         }
+        if (typeof nextState.locale === 'string' && nextState.locale) {
+          state.hasSavedLocale = true;
+          state.locale = normalizeLocale(nextState.locale);
+          applyStaticLocale();
+        }
         render();
       }
 
@@ -447,10 +453,15 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         if (!(target instanceof HTMLElement)) return;
         const localeItem = target.closest('[data-locale]');
         if (localeItem) {
-          state.locale = normalizeLocale(localeItem.getAttribute('data-locale'));
+          const nextLocale = normalizeLocale(localeItem.getAttribute('data-locale'));
+          state.hasSavedLocale = true;
+          state.locale = nextLocale;
           applyStaticLocale();
           render();
           setSettingsOpen(false);
+          void callServerTool('set_locale', { locale: nextLocale }).catch((error) => {
+            showToast(error instanceof Error ? error.message : String(error), true);
+          });
           return;
         }
         const fontItem = target.closest('[data-font-size]');

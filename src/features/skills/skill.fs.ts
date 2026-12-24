@@ -233,6 +233,7 @@ export async function listBuiltInSkills(
     disabledCount: skills.length - enabledCount,
     autoDisabled,
     fontSize: settings.fontSize,
+    ...(settings.locale ? { locale: settings.locale } : {}),
     skills,
   };
 }

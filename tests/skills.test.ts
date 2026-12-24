@@ -107,7 +107,11 @@ describe('built-in skill toggling and preference-based reconciliation', () => {
 
   test('auto-moves reappeared skill back to disabled-skills/ and keeps at most 1 backup', async () => {
     // User preference says "memory" should be disabled.
-    await saveSettings(paths.settingsFilePath, { disabledSkills: ['memory'], fontSize: 'lg' });
+    await saveSettings(paths.settingsFilePath, {
+      disabledSkills: ['memory'],
+      fontSize: 'lg',
+      locale: 'zh-TW',
+    });
     // Official update restored v2 in builtin/skills/, while v1 is in disabled-skills/.
     await createSkill(
       paths.builtinSkillsDir,
@@ -123,6 +127,7 @@ describe('built-in skill toggling and preference-based reconciliation', () => {
     const listed = await listBuiltInSkills(paths);
     expect(listed.autoDisabled).toEqual(['memory']);
     expect(listed.fontSize).toBe('lg');
+    expect(listed.locale).toBe('zh-TW');
     expect(listed.enabledCount).toBe(0);
     expect(listed.disabledCount).toBe(1);
     expect(await exists(join(paths.builtinSkillsDir, 'memory'))).toBe(false);
@@ -233,6 +238,7 @@ describe('MCP registration contract', () => {
       'toggle_skill',
       'bulk_toggle_skills',
       'set_font_size',
+      'set_locale',
       'open_translations_folder',
     ]) {
       const tool = tools.find((t) => t.name === appToolName);

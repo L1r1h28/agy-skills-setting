@@ -297,6 +297,12 @@ function tSkill(locale, source, params) {
 // src/features/skills/skill.settings.ts
 import { mkdir as mkdir2, readFile, writeFile } from "node:fs/promises";
 import { dirname as dirname2 } from "node:path";
+function normalizeLocaleSetting(value) {
+  if (typeof value !== "string")
+    return;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
 function normalizeFontSize(value) {
   if (value === "sm" || value === "md" || value === "lg") {
     return value;
@@ -308,9 +314,11 @@ async function loadSettings(settingsFilePath) {
     const raw = await readFile(settingsFilePath, "utf8");
     const parsed = JSON.parse(raw);
     const disabledSkills = Array.isArray(parsed.disabledSkills) ? Array.from(new Set(parsed.disabledSkills.filter((name) => typeof name === "string" && name.trim().length > 0))).sort((a, b) => a.localeCompare(b, "en")) : [];
+    const locale = normalizeLocaleSetting(parsed.locale);
     return {
       disabledSkills,
-      fontSize: normalizeFontSize(parsed.fontSize)
+      fontSize: normalizeFontSize(parsed.fontSize),
+      ...locale ? { locale } : {}
     };
   } catch {
     return {
@@ -321,9 +329,11 @@ async function loadSettings(settingsFilePath) {
 }
 async function saveSettings(settingsFilePath, settings) {
   await mkdir2(dirname2(settingsFilePath), { recursive: true });
+  const locale = normalizeLocaleSetting(settings.locale);
   const payload = {
     disabledSkills: Array.from(new Set(settings.disabledSkills)).sort((a, b) => a.localeCompare(b, "en")),
-    fontSize: normalizeFontSize(settings.fontSize)
+    fontSize: normalizeFontSize(settings.fontSize),
+    ...locale ? { locale } : {}
   };
   await writeFile(settingsFilePath, `${JSON.stringify(payload, null, 2)}
 `, "utf8");
@@ -488,6 +498,7 @@ async function listBuiltInSkills(paths, options) {
     disabledCount: skills.length - enabledCount,
     autoDisabled,
     fontSize: settings.fontSize,
+    ...settings.locale ? { locale: settings.locale } : {},
     skills
   };
 }
@@ -707,6 +718,35 @@ function registerSkillTools(server, paths) {
       return {
         content: [{ type: "text", text: "OK" }],
         structuredContent: { fontSize }
+      };
+    }
+  });
+  server.registerTool({
+    name: "set_locale",
+    title: "Set UI locale",
+    description: "Persists the preferred UI locale.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        locale: { type: "string", description: "Desired UI locale code." }
+      },
+      required: ["locale"],
+      additionalProperties: false
+    },
+    _meta: APP_ONLY_META,
+    handler: async (args) => {
+      const locale = normalizeLocaleSetting(args.locale);
+      if (!locale) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Invalid arguments: locale is required." }]
+        };
+      }
+      const settings = await loadSettings(paths.settingsFilePath);
+      await saveSettings(paths.settingsFilePath, { ...settings, locale });
+      return {
+        content: [{ type: "text", text: "OK" }],
+        structuredContent: { locale }
       };
     }
   });
@@ -2478,6 +2518,7 @@ function buildAppHtml(localeData) {
         query: '',
         busy: false,
         locale: normalizeLocale(navigator.language),
+        hasSavedLocale: false,
         fontSize: 'md',
         expandedDirName: null,
       };
@@ -2568,7 +2609,7 @@ function buildAppHtml(localeData) {
         if (ctx.theme === 'dark' || ctx.theme === 'light') {
           document.documentElement.setAttribute('data-theme', ctx.theme);
         }
-        if (typeof ctx.locale === 'string' && ctx.locale) {
+        if (typeof ctx.locale === 'string' && ctx.locale && !state.hasSavedLocale) {
           state.locale = normalizeLocale(ctx.locale);
           applyStaticLocale();
         }
@@ -2672,6 +2713,11 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         if (nextState.fontSize) {
           applyFontSize(nextState.fontSize);
         }
+        if (typeof nextState.locale === 'string' && nextState.locale) {
+          state.hasSavedLocale = true;
+          state.locale = normalizeLocale(nextState.locale);
+          applyStaticLocale();
+        }
         render();
       }
 
@@ -2754,10 +2800,15 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         if (!(target instanceof HTMLElement)) return;
         const localeItem = target.closest('[data-locale]');
         if (localeItem) {
-          state.locale = normalizeLocale(localeItem.getAttribute('data-locale'));
+          const nextLocale = normalizeLocale(localeItem.getAttribute('data-locale'));
+          state.hasSavedLocale = true;
+          state.locale = nextLocale;
           applyStaticLocale();
           render();
           setSettingsOpen(false);
+          void callServerTool('set_locale', { locale: nextLocale }).catch((error) => {
+            showToast(error instanceof Error ? error.message : String(error), true);
+          });
           return;
         }
         const fontItem = target.closest('[data-font-size]');

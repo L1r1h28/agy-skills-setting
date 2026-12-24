@@ -4,7 +4,12 @@ import { openFolderInFileManager } from '../../shared/open-folder.ts';
 import type { SkillPaths } from '../../shared/paths.ts';
 import { listBuiltInSkills, setSkillEnabled } from './skill.fs.ts';
 import { tSkill } from './skill.i18n.ts';
-import { loadSettings, normalizeFontSize, saveSettings } from './skill.settings.ts';
+import {
+  loadSettings,
+  normalizeFontSize,
+  normalizeLocaleSetting,
+  saveSettings,
+} from './skill.settings.ts';
 
 /** Hidden from the model so these management tools add zero context tokens. */
 const APP_ONLY_META = {
@@ -178,6 +183,36 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
       return {
         content: [{ type: 'text', text: 'OK' }],
         structuredContent: { fontSize },
+      };
+    },
+  });
+
+  server.registerTool({
+    name: 'set_locale',
+    title: 'Set UI locale',
+    description: 'Persists the preferred UI locale.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        locale: { type: 'string', description: 'Desired UI locale code.' },
+      },
+      required: ['locale'],
+      additionalProperties: false,
+    },
+    _meta: APP_ONLY_META,
+    handler: async (args) => {
+      const locale = normalizeLocaleSetting(args.locale);
+      if (!locale) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: 'Invalid arguments: locale is required.' }],
+        };
+      }
+      const settings = await loadSettings(paths.settingsFilePath);
+      await saveSettings(paths.settingsFilePath, { ...settings, locale });
+      return {
+        content: [{ type: 'text', text: 'OK' }],
+        structuredContent: { locale },
       };
     },
   });
