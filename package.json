@@ -1,6 +1,6 @@
 {
   "name": "agy-skills-setting",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "bin": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "cli": "bun run src/cli.ts",
-    "build": "bun build src/index.ts --target=node --format=esm --outfile dist/index.mjs",
+    "build": "bun build src/index.ts --target=node --format=esm --outfile dist/index.mjs && bun build src/cli.ts --target=node --format=esm --outfile dist/cli.mjs",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },

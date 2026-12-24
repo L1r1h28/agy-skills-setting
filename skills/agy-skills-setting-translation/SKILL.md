@@ -12,14 +12,15 @@ description: >-
 
 ## Skill Toggles (CLI)
 
-Check current toggle states or enable/disable skills (changes apply to new conversations):
+Check current toggle states or enable/disable skills (changes apply to new conversations).
+Use `node "<plugin-root>/dist/cli.mjs"` in release installs (no Bun needed) or `bun run cli` in the source repo:
 
 ```bash
-bun run cli list
-bun run cli list --filter disabled --json
-bun run cli enable <dirName...>
-bun run cli disable <dirName...>
-bun run cli toggle <dirName> on   # or: off / true / false
+node "<plugin-root>/dist/cli.mjs" list
+node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+node "<plugin-root>/dist/cli.mjs" enable <dirName...>
+node "<plugin-root>/dist/cli.mjs" disable <dirName...>
+node "<plugin-root>/dist/cli.mjs" toggle <dirName> on   # or: off / true / false
 ```
 
 ## Adding Translations
