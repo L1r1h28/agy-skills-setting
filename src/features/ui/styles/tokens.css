@@ -26,6 +26,11 @@
 
   --ring: var(--color-ring-primary, #1a73e8);
   --accent: var(--color-text-info, #1a73e8);
+  --seg-track-bg: var(--bg-3);
+  --seg-track-bd: color-mix(in srgb, var(--fg-1) 12%, transparent);
+  --seg-active-bg: var(--bg-1);
+  --seg-active-bd: color-mix(in srgb, var(--fg-1) 10%, transparent);
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   --fs-base: 14px;
 }
@@ -68,10 +73,19 @@
 
   --ring: var(--color-ring-primary, #58a6ff);
   --accent: var(--color-text-info, #58a6ff);
+  --seg-track-bg: color-mix(in srgb, var(--bg-1) 60%, var(--bg-2));
+  --seg-track-bd: color-mix(in srgb, var(--fg-1) 14%, transparent);
+  --seg-active-bg: color-mix(in srgb, var(--fg-1) 15%, var(--bg-2));
+  --seg-active-bd: color-mix(in srgb, var(--fg-1) 10%, transparent);
+  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 html, body {

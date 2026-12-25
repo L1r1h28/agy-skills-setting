@@ -47,7 +47,7 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
     <header class="header">
       <div class="title-group">
         <h1 id="heading-title">Built-in Skills</h1>
-        <p class="subtitle" id="heading-subtitle">Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations.</p>
+        <p class="subtitle" id="heading-subtitle">Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations.</p>
       </div>
       <div class="header-side" id="settings-wrap">
         <button
@@ -95,12 +95,14 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
         />
       </div>
       <div class="controls">
-        <div class="tabs" id="filter-tabs" role="tablist" aria-label="Filter skills by status">
+        <div class="tabs" id="filter-tabs" role="tablist" aria-label="Filter skills by mode">
           <button class="tab active" data-filter="all" type="button"><span id="tab-label-all">All</span><span class="tab-count" id="count-all">-</span></button>
-          <button class="tab" data-filter="enabled" type="button"><span id="tab-label-enabled">Enabled</span><span class="tab-count" id="count-enabled">-</span></button>
-          <button class="tab" data-filter="disabled" type="button"><span id="tab-label-disabled">Disabled</span><span class="tab-count" id="count-disabled">-</span></button>
+          <button class="tab" data-filter="auto" type="button"><span id="tab-label-auto">Auto</span><span class="tab-count" id="count-auto">-</span></button>
+          <button class="tab" data-filter="slash" type="button"><span id="tab-label-slash">Slash</span><span class="tab-count" id="count-slash">-</span></button>
+          <button class="tab" data-filter="disable" type="button"><span id="tab-label-disable">Disabled</span><span class="tab-count" id="count-disabled">-</span></button>
         </div>
-        <button class="btn" id="btn-enable-visible" type="button">Enable Visible</button>
+        <button class="btn" id="btn-auto-visible" type="button">Auto Visible</button>
+        <button class="btn" id="btn-slash-visible" type="button">Slash Visible</button>
         <button class="btn" id="btn-disable-visible" type="button">Disable Visible</button>
         <button class="btn" id="btn-refresh" type="button">Refresh</button>
       </div>
@@ -112,7 +114,6 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
 
     <footer class="footer">
       <div><span id="label-path-builtin">Built-in directory:</span> <code id="path-builtin">-</code></div>
-      <div><span id="label-path-disabled">Disabled storage:</span> <code id="path-disabled">-</code> <span id="label-path-note">(outside skills/, never loaded by Antigravity)</span></div>
     </footer>
   </div>
 
@@ -212,19 +213,19 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
         renderLanguageMenu();
         document.getElementById('heading-title').textContent = t('Built-in Skills');
         document.getElementById('heading-subtitle').textContent = t(
-          "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
+          'Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations.'
         );
         document.getElementById('search').placeholder = t('Search skill name or description...');
-        document.getElementById('filter-tabs').setAttribute('aria-label', t('Filter skills by status'));
+        document.getElementById('filter-tabs').setAttribute('aria-label', t('Filter skills by mode'));
         document.getElementById('tab-label-all').textContent = t('All');
-        document.getElementById('tab-label-enabled').textContent = t('Enabled');
-        document.getElementById('tab-label-disabled').textContent = t('Disabled');
-        document.getElementById('btn-enable-visible').textContent = t('Enable Visible');
+        document.getElementById('tab-label-auto').textContent = t('Auto');
+        document.getElementById('tab-label-slash').textContent = t('Slash');
+        document.getElementById('tab-label-disable').textContent = t('Disabled');
+        document.getElementById('btn-auto-visible').textContent = t('Auto Visible');
+        document.getElementById('btn-slash-visible').textContent = t('Slash Visible');
         document.getElementById('btn-disable-visible').textContent = t('Disable Visible');
         document.getElementById('btn-refresh').textContent = t('Refresh');
         document.getElementById('label-path-builtin').textContent = t('Built-in directory:');
-        document.getElementById('label-path-disabled').textContent = t('Disabled storage:');
-        document.getElementById('label-path-note').textContent = t('(outside skills/, never loaded by Antigravity)');
       }
 
       let nextId = 1;
@@ -302,8 +303,7 @@ export function buildAppHtml(localeData?: AppLocaleData): string {
         if (!state.data || !Array.isArray(state.data.skills)) return [];
         const q = state.query.trim().toLowerCase();
         return state.data.skills.filter((skill) => {
-          if (state.filter === 'enabled' && !skill.enabled) return false;
-          if (state.filter === 'disabled' && skill.enabled) return false;
+          if (state.filter !== 'all' && skill.mode !== state.filter) return false;
           if (!q) return true;
           const display = resolveLocalizedSkill(skill, state.locale);
           return (
@@ -334,10 +334,10 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         }
 
         document.getElementById('count-all').textContent = String(data.total);
-        document.getElementById('count-enabled').textContent = String(data.enabledCount);
+        document.getElementById('count-auto').textContent = String(data.autoCount);
+        document.getElementById('count-slash').textContent = String(data.slashCount);
         document.getElementById('count-disabled').textContent = String(data.disabledCount);
         document.getElementById('path-builtin').textContent = data.builtinSkillsDir || '-';
-        document.getElementById('path-disabled').textContent = data.disabledSkillsDir || '-';
 
         const listEl = document.getElementById('skill-list');
         const items = getFilteredSkills();
@@ -394,13 +394,13 @@ ${SKILL_CARD_CLIENT_SCRIPT}
           const sc = res && res.structuredContent;
           if (sc) {
             applyState(sc);
-            // Notify only when this open automatically moved updated skills back to disabled.
-            if (Array.isArray(sc.autoDisabled) && sc.autoDisabled.length > 0) {
+            // Notify only when this open automatically re-applied user overrides after upstream updates.
+            if (Array.isArray(sc.reconciled) && sc.reconciled.length > 0) {
               const msg =
                 (res.content && res.content[0] && res.content[0].text) ||
-                t('Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}', {
-                  count: sc.autoDisabled.length,
-                  names: sc.autoDisabled.join(', '),
+                t('Re-applied your saved mode to {count} updated skill(s): {names}', {
+                  count: sc.reconciled.length,
+                  names: sc.reconciled.join(', '),
                 });
               showToast(msg, false);
             }
@@ -511,16 +511,20 @@ ${SKILL_CARD_CLIENT_SCRIPT}
       const skillListEl = document.getElementById('skill-list');
       bindSkillCardInteractions(skillListEl, state, render);
 
-      skillListEl.addEventListener('change', (e) => {
-        const input = e.target;
-        if (!(input instanceof HTMLInputElement)) return;
-        const dirName = input.getAttribute('data-toggle');
-        if (!dirName) return;
-        const enabled = input.checked;
+      skillListEl.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
+        const btn = target.closest('.mode-btn[data-skill-dir][data-mode]');
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const dirName = btn.getAttribute('data-skill-dir');
+        const mode = btn.getAttribute('data-mode');
+        if (!dirName || !mode) return;
+        const current = state.data && state.data.skills.find((s) => s.dirName === dirName);
+        if (current && current.mode === mode) return;
         void runAction(async () => {
-          const res = await callServerTool('toggle_skill', {
+          const res = await callServerTool('set_skill_mode', {
             dirName,
-            enabled,
+            mode,
             locale: state.locale,
           });
           const sc = res && res.structuredContent;
@@ -528,36 +532,32 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         });
       });
 
-      document.getElementById('btn-enable-visible').addEventListener('click', () => {
+      function bulkSetVisibleMode(mode) {
         const targets = getFilteredSkills()
-          .filter((s) => !s.enabled)
+          .filter((s) => s.mode !== mode)
           .map((s) => s.dirName);
         if (targets.length === 0) return;
         void runAction(async () => {
-          const res = await callServerTool('bulk_toggle_skills', {
+          const res = await callServerTool('bulk_set_skill_mode', {
             dirNames: targets,
-            enabled: true,
+            mode,
             locale: state.locale,
           });
           const sc = res && res.structuredContent;
           if (sc && sc.state) applyState(sc.state);
         });
+      }
+
+      document.getElementById('btn-auto-visible').addEventListener('click', () => {
+        bulkSetVisibleMode('auto');
+      });
+
+      document.getElementById('btn-slash-visible').addEventListener('click', () => {
+        bulkSetVisibleMode('slash');
       });
 
       document.getElementById('btn-disable-visible').addEventListener('click', () => {
-        const targets = getFilteredSkills()
-          .filter((s) => s.enabled)
-          .map((s) => s.dirName);
-        if (targets.length === 0) return;
-        void runAction(async () => {
-          const res = await callServerTool('bulk_toggle_skills', {
-            dirNames: targets,
-            enabled: false,
-            locale: state.locale,
-          });
-          const sc = res && res.structuredContent;
-          if (sc && sc.state) applyState(sc.state);
-        });
+        bulkSetVisibleMode('disable');
       });
 
       document.getElementById('btn-refresh').addEventListener('click', () => {
@@ -569,7 +569,7 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         applyFontSize(state.fontSize);
         try {
           const initResult = await sendRequest('ui/initialize', {
-            appInfo: { name: 'agy-skills-setting', version: '0.1.0' },
+            appInfo: { name: 'agy-skills-setting', version: '0.2.0' },
             appCapabilities: {},
             protocolVersion: '2026-01-26',
           });

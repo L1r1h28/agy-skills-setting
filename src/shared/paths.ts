@@ -7,9 +7,7 @@ export interface SkillPaths {
   pluginRoot: string;
   /** Plugin's own skills loaded automatically by Antigravity. */
   pluginSkillsDir: string;
-  /** Stored OUTSIDE <plugin-root>/skills/ so Antigravity never loads disabled skills. */
-  disabledSkillsDir: string;
-  /** Stores the user's explicit enabled/disabled preference per built-in skill. */
+  /** Stores the user's explicit mode overrides and UI preferences. */
   settingsFilePath: string;
   /** Optional user-supplied language packs (<locale>.json) for any language. */
   translationsDir: string;
@@ -44,7 +42,6 @@ export function resolveSkillPaths(): SkillPaths {
     : resolve(homedir(), '.gemini', 'antigravity', 'builtin', 'skills');
 
   const pluginSkillsDir = resolve(pluginRoot, 'skills');
-  const disabledSkillsDir = resolve(pluginRoot, 'disabled-skills');
   const settingsFilePath = resolve(pluginRoot, 'settings.json');
   const translationsDir = resolve(pluginRoot, 'translations');
 
@@ -52,7 +49,6 @@ export function resolveSkillPaths(): SkillPaths {
     builtinSkillsDir,
     pluginRoot,
     pluginSkillsDir,
-    disabledSkillsDir,
     settingsFilePath,
     translationsDir,
   };

@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseSkillFrontmatter } from '../src/features/skills/skill.frontmatter.ts';
-import { listBuiltInSkills, setSkillEnabled } from '../src/features/skills/skill.fs.ts';
+import {
+  parseSkillFrontmatter,
+  patchSkillFrontmatter,
+} from '../src/features/skills/skill.frontmatter.ts';
+import { listBuiltInSkills, setSkillMode } from '../src/features/skills/skill.fs.ts';
 import { tSkill } from '../src/features/skills/skill.i18n.ts';
 import { loadSettings, saveSettings } from '../src/features/skills/skill.settings.ts';
 import { registerSkillTools } from '../src/features/skills/skill.tools.ts';
@@ -29,26 +32,64 @@ async function createSkill(baseDir: string, dirName: string, content: string): P
   await writeFile(join(dir, 'SKILL.md'), content, 'utf8');
 }
 
-async function exists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-describe('parseSkillFrontmatter', () => {
-  test('parses single-line, quoted, folded, and literal descriptions', () => {
+describe('parseSkillFrontmatter & patchSkillFrontmatter', () => {
+  test('parses single-line, quoted, folded descriptions and invocation flags', () => {
     expect(
-      parseSkillFrontmatter('---\nname: alpha\ndescription: "Hello world"\n---\n# Body'),
-    ).toEqual({ name: 'alpha', description: 'Hello world' });
+      parseSkillFrontmatter(
+        '---\nname: alpha\ndescription: "Hello world"\ndisable-model-invocation: true\n---\n# Body',
+      ),
+    ).toEqual({
+      name: 'alpha',
+      description: 'Hello world',
+      disableModelInvocation: true,
+    });
 
     expect(
       parseSkillFrontmatter(
-        '---\nname: beta\ndescription: >-\n  First line\n  second line.\nmetadata:\n  icon: handyman\n---\n',
+        '---\nname: beta\ndescription: >-\n  First line\n  second line.\ndisable-slash-command: true\nmetadata:\n  icon: handyman\n---\n',
       ),
-    ).toEqual({ name: 'beta', description: 'First line second line.' });
+    ).toEqual({
+      name: 'beta',
+      description: 'First line second line.',
+      disableSlashCommand: true,
+    });
+  });
+
+  test('losslessly patches flags while preserving multiline YAML, metadata, CRLF, and body', () => {
+    const original = [
+      '---',
+      'name: swarm',
+      'description: >-',
+      '  First line',
+      '  second line.',
+      'metadata:',
+      '  icon: hub',
+      '---',
+      '',
+      '# Body heading',
+    ].join('\r\n');
+
+    const slashOnly = patchSkillFrontmatter(original, {
+      disableModelInvocation: true,
+      disableSlashCommand: false,
+    });
+    expect(slashOnly).toContain('disable-model-invocation: true\r\n');
+    expect(slashOnly).not.toContain('disable-slash-command');
+    expect(slashOnly).toContain('metadata:\r\n  icon: hub');
+    expect(slashOnly).toContain('# Body heading');
+
+    const disabled = patchSkillFrontmatter(slashOnly, {
+      disableModelInvocation: true,
+      disableSlashCommand: true,
+    });
+    expect(disabled).toContain('disable-model-invocation: true');
+    expect(disabled).toContain('disable-slash-command: true');
+
+    const restored = patchSkillFrontmatter(disabled, {
+      disableModelInvocation: false,
+      disableSlashCommand: false,
+    });
+    expect(restored).toBe(original);
   });
 });
 
@@ -62,7 +103,7 @@ describe('resolveSafeChildDir', () => {
   });
 });
 
-describe('built-in skill toggling and preference-based reconciliation', () => {
+describe('frontmatter mode management and preference-based reconciliation', () => {
   let root: string;
   let paths: SkillPaths;
 
@@ -72,7 +113,6 @@ describe('built-in skill toggling and preference-based reconciliation', () => {
       builtinSkillsDir: join(root, 'builtin', 'skills'),
       pluginRoot: join(root, 'plugin'),
       pluginSkillsDir: join(root, 'plugin', 'skills'),
-      disabledSkillsDir: join(root, 'plugin', 'disabled-skills'),
       settingsFilePath: join(root, 'plugin', 'settings.json'),
       translationsDir: join(root, 'plugin', 'translations'),
     };
@@ -84,98 +124,86 @@ describe('built-in skill toggling and preference-based reconciliation', () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  test('disables into disabled-skills/, persists setting, and re-enables cleanly', async () => {
+  test('switches skill between auto, slash, and disable in-place and persists override', async () => {
     await createSkill(
       paths.builtinSkillsDir,
       'demo',
-      '---\nname: Demo Skill\ndescription: Demo desc\n---\n',
+      '---\nname: Demo Skill\ndescription: Demo desc\n---\n# Demo\n',
     );
+    const skillMd = join(paths.builtinSkillsDir, 'demo', 'SKILL.md');
 
-    const disabled = await setSkillEnabled(paths, 'demo', false);
-    expect(disabled.action).toBe('disabled');
-    expect(await exists(join(paths.builtinSkillsDir, 'demo'))).toBe(false);
-    expect(await exists(join(paths.disabledSkillsDir, 'demo'))).toBe(true);
-    expect(await exists(join(paths.pluginRoot, 'skills', 'demo'))).toBe(false);
-    expect((await loadSettings(paths.settingsFilePath)).disabledSkills).toContain('demo');
+    const toSlash = await setSkillMode(paths, 'demo', 'slash');
+    expect(toSlash.action).toBe('updated');
+    expect(toSlash.state.slashCount).toBe(1);
+    expect(toSlash.state.autoCount).toBe(0);
+    expect(await readFile(skillMd, 'utf8')).toContain('disable-model-invocation: true');
+    expect(await readFile(skillMd, 'utf8')).not.toContain('disable-slash-command');
+    expect((await loadSettings(paths.settingsFilePath)).skillModes.demo).toBe('slash');
 
-    const enabled = await setSkillEnabled(paths, 'demo', true);
-    expect(enabled.action).toBe('enabled');
-    expect(await exists(join(paths.builtinSkillsDir, 'demo'))).toBe(true);
-    expect(await exists(join(paths.disabledSkillsDir, 'demo'))).toBe(false);
-    expect((await loadSettings(paths.settingsFilePath)).disabledSkills).not.toContain('demo');
+    const toDisable = await setSkillMode(paths, 'demo', 'disable');
+    expect(toDisable.action).toBe('updated');
+    expect(toDisable.state.disabledCount).toBe(1);
+    const disabledRaw = await readFile(skillMd, 'utf8');
+    expect(disabledRaw).toContain('disable-model-invocation: true');
+    expect(disabledRaw).toContain('disable-slash-command: true');
+    expect((await loadSettings(paths.settingsFilePath)).skillModes.demo).toBe('disable');
+
+    const toAuto = await setSkillMode(paths, 'demo', 'auto');
+    expect(toAuto.action).toBe('updated');
+    expect(toAuto.state.autoCount).toBe(1);
+    const autoRaw = await readFile(skillMd, 'utf8');
+    expect(autoRaw).not.toContain('disable-model-invocation');
+    expect(autoRaw).not.toContain('disable-slash-command');
+    expect((await loadSettings(paths.settingsFilePath)).skillModes.demo).toBe('auto');
   });
 
-  test('auto-moves reappeared skill back to disabled-skills/ and keeps at most 1 backup', async () => {
-    // User preference says "memory" should be disabled.
+  test('re-applies user overrides when upstream update overwrites SKILL.md, while preserving untouched defaults', async () => {
     await saveSettings(paths.settingsFilePath, {
-      disabledSkills: ['memory'],
+      skillModes: { memory: 'disable' },
       fontSize: 'lg',
       locale: 'zh-TW',
     });
-    // Official update restored v2 in builtin/skills/, while v1 is in disabled-skills/.
+
+    // Official update overwrote memory SKILL.md without flags.
     await createSkill(
       paths.builtinSkillsDir,
       'memory',
-      '---\nname: memory\ndescription: NEW v2 description\n---\n# v2',
+      '---\nname: memory\ndescription: NEW v2 description\n---\n# v2\n',
+    );
+    // Untouched upstream skills with native flags must remain untouched.
+    await createSkill(
+      paths.builtinSkillsDir,
+      'native_swarm',
+      '---\nname: swarm\ndescription: Swarm\ndisable-model-invocation: true\n---\n',
     );
     await createSkill(
-      paths.disabledSkillsDir,
-      'memory',
-      '---\nname: memory\ndescription: OLD v1 description\n---\n# v1',
+      paths.builtinSkillsDir,
+      'swarm_monitor',
+      '---\nname: swarm_monitor\ndescription: Monitor\ndisable-slash-command: true\n---\n',
     );
 
     const listed = await listBuiltInSkills(paths);
-    expect(listed.autoDisabled).toEqual(['memory']);
+    expect(listed.reconciled).toEqual(['memory']);
     expect(listed.fontSize).toBe('lg');
     expect(listed.locale).toBe('zh-TW');
-    expect(listed.enabledCount).toBe(0);
+    expect(listed.autoCount).toBe(1);
+    expect(listed.slashCount).toBe(1);
     expect(listed.disabledCount).toBe(1);
-    expect(await exists(join(paths.builtinSkillsDir, 'memory'))).toBe(false);
 
-    // Exactly 1 backup folder exists, containing the latest official v2 copy.
-    const backupEntries = await readdir(paths.disabledSkillsDir);
-    expect(backupEntries).toEqual(['memory']);
-    const backupContent = await readFile(join(paths.disabledSkillsDir, 'memory', 'SKILL.md'), 'utf8');
-    expect(backupContent).toContain('NEW v2 description');
+    const memoryContent = await readFile(join(paths.builtinSkillsDir, 'memory', 'SKILL.md'), 'utf8');
+    expect(memoryContent).toContain('NEW v2 description');
+    expect(memoryContent).toContain('disable-model-invocation: true');
+    expect(memoryContent).toContain('disable-slash-command: true');
+
+    const monitorSkill = listed.skills.find((s) => s.dirName === 'swarm_monitor');
+    expect(monitorSkill?.mode).toBe('auto');
+    expect(monitorSkill?.disableSlashCommand).toBe(true);
+    const swarmSkill = listed.skills.find((s) => s.dirName === 'native_swarm');
+    expect(swarmSkill?.mode).toBe('slash');
+    expect(swarmSkill?.disableModelInvocation).toBe(true);
   });
 
-  test('keeps official version and drops stale backup when user prefers enabled', async () => {
-    // Empty settings => user prefers enabled.
-    await saveSettings(paths.settingsFilePath, { disabledSkills: [], fontSize: 'md' });
-    await createSkill(
-      paths.builtinSkillsDir,
-      'theme',
-      '---\nname: theme\ndescription: NEW v2 theme\n---\n# v2',
-    );
-    await createSkill(
-      paths.disabledSkillsDir,
-      'theme',
-      '---\nname: theme\ndescription: OLD v1 theme\n---\n# v1',
-    );
-
-    const listed = await listBuiltInSkills(paths);
-    expect(listed.autoDisabled).toEqual([]);
-    expect(listed.enabledCount).toBe(1);
-    expect(listed.disabledCount).toBe(0);
-    expect(await exists(join(paths.disabledSkillsDir, 'theme'))).toBe(false);
-
-    const content = await readFile(join(paths.builtinSkillsDir, 'theme', 'SKILL.md'), 'utf8');
-    expect(content).toContain('NEW v2 theme');
-  });
-
-  test('seeds settings.json on first run from existing disabled-skills/', async () => {
-    await createSkill(
-      paths.disabledSkillsDir,
-      'legacy-off',
-      '---\nname: legacy-off\ndescription: Previously disabled\n---\n',
-    );
-
-    await listBuiltInSkills(paths);
-    const prefs = await loadSettings(paths.settingsFilePath);
-    expect(prefs.disabledSkills).toContain('legacy-off');
-  });
-
-  test('lists plugin skill first and toggles it between skills/ and disabled-skills/', async () => {
+  test('lists plugin skill first and updates its frontmatter in-place', async () => {
     await createSkill(
       paths.builtinSkillsDir,
       'aaa-builtin',
@@ -194,17 +222,10 @@ describe('built-in skill toggling and preference-based reconciliation', () => {
     ]);
     expect(listed.skills[0]?.source).toBe('plugin');
 
-    const disabled = await setSkillEnabled(paths, 'agy-skills-setting-translation', false);
-    expect(disabled.action).toBe('disabled');
-    expect(await exists(join(paths.pluginSkillsDir, 'agy-skills-setting-translation'))).toBe(false);
-    expect(await exists(join(paths.disabledSkillsDir, 'agy-skills-setting-translation'))).toBe(true);
-    expect(disabled.state.skills[0]?.dirName).toBe('agy-skills-setting-translation');
-    expect(disabled.state.skills[0]?.enabled).toBe(false);
-
-    const enabled = await setSkillEnabled(paths, 'agy-skills-setting-translation', true);
-    expect(enabled.action).toBe('enabled');
-    expect(await exists(join(paths.pluginSkillsDir, 'agy-skills-setting-translation'))).toBe(true);
-    expect(await exists(join(paths.disabledSkillsDir, 'agy-skills-setting-translation'))).toBe(false);
+    const updated = await setSkillMode(paths, 'agy-skills-setting-translation', 'slash');
+    expect(updated.action).toBe('updated');
+    expect(updated.state.skills[0]?.dirName).toBe('agy-skills-setting-translation');
+    expect(updated.state.skills[0]?.mode).toBe('slash');
   });
 });
 
@@ -215,7 +236,6 @@ describe('MCP registration contract', () => {
       builtinSkillsDir: '/nonexistent/builtin',
       pluginRoot: '/nonexistent/plugin',
       pluginSkillsDir: '/nonexistent/plugin/skills',
-      disabledSkillsDir: '/nonexistent/plugin/disabled-skills',
       settingsFilePath: '/nonexistent/plugin/settings.json',
       translationsDir: '/nonexistent/plugin/translations',
     };
@@ -235,8 +255,8 @@ describe('MCP registration contract', () => {
 
     for (const appToolName of [
       'list_skills',
-      'toggle_skill',
-      'bulk_toggle_skills',
+      'set_skill_mode',
+      'bulk_set_skill_mode',
       'set_font_size',
       'set_locale',
       'open_translations_folder',
@@ -256,7 +276,8 @@ describe('MCP registration contract', () => {
     const contents = (resRead?.result as { contents: Array<{ mimeType: string; text: string }> }).contents;
     expect(contents[0]?.mimeType).toBe('text/html;profile=mcp-app');
     expect(contents[0]?.text).toContain('--color-background-primary');
-    expect(contents[0]?.text).not.toContain('data-filter="stale"');
+    expect(contents[0]?.text).toContain('mode-segmented');
+    expect(contents[0]?.text).toContain('data-filter="slash"');
     expect(contents[0]?.text).toContain('toast-container');
     expect(contents[0]?.text).toContain('-webkit-line-clamp: 1');
     expect(contents[0]?.text).toContain('.skill-card.expanded');
@@ -278,9 +299,9 @@ describe('Lingui co-located i18n catalogs', () => {
   });
 
   test('resolves English source strings directly and loads zh-TW, zh-CN, and ja catalogs', () => {
-    const key = 'Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}';
+    const key = 'Re-applied your saved mode to {count} updated skill(s): {names}';
     expect(tSkill('en', key, { count: 1, names: 'memory' })).toBe(
-      'Auto-moved 1 updated skill(s) back to disabled based on your settings: memory',
+      'Re-applied your saved mode to 1 updated skill(s): memory',
     );
     expect(tSkill('zh-TW', key, { count: 1, names: 'memory' })).toContain('memory');
     expect(tSkill('zh-CN', key, { count: 1, names: 'memory' })).toContain('memory');
@@ -290,8 +311,8 @@ describe('Lingui co-located i18n catalogs', () => {
     expect(UI_CATALOGS['zh-CN']['Built-in Skills']).toBe('内置技能');
     expect(UI_CATALOGS.ja['Built-in Skills']).toBe('組み込みスキル');
     expect(UI_CATALOGS['zh-TW']['(No description)']).toBe('（無敘述）');
-    expect(UI_CATALOGS['zh-CN']['Click to disable']).toBe('点击关闭');
-    expect(UI_CATALOGS.ja['Click to enable']).toBe('クリックして有効化');
+    expect(UI_CATALOGS['zh-CN'].Slash).toBe('仅指令');
+    expect(UI_CATALOGS.ja.Disable).toBe('無効');
   });
 });
 
@@ -349,19 +370,29 @@ describe('SkillCard component and translation fallback', () => {
     });
   });
 
-  test('renders SkillCard HTML with expand state and escaped text', () => {
+  test('renders SkillCard HTML with 3-way segmented control, expand state, and escaped text', () => {
     const html = SkillCard({
       skill: {
         dirName: 'memory',
         name: 'memory',
         description: 'Remember <facts>',
-        enabled: true,
+        mode: 'slash',
+        disableModelInvocation: true,
+        disableSlashCommand: false,
         metaChars: 20,
       },
       displayName: '跨對話記憶',
       displayDescription: '記住 <事實>',
       emptyDescriptionLabel: '（無敘述）',
-      toggleTitle: '點擊關閉',
+      modeLabels: {
+        auto: '自動',
+        slash: '僅指令',
+        disable: '停用',
+        autoTitle: '自動',
+        slashTitle: '僅指令',
+        disableTitle: '停用',
+        groupLabel: '技能模式',
+      },
       expanded: true,
       busy: false,
     });
@@ -369,6 +400,9 @@ describe('SkillCard component and translation fallback', () => {
     expect(html).toContain('class="skill-card expanded"');
     expect(html).toContain('data-skill-card="memory"');
     expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('class="mode-segmented"');
+    expect(html).toContain('data-mode="slash"');
+    expect(html).toContain('class="mode-btn active" aria-checked="true" data-skill-dir="memory" data-mode="slash"');
     expect(html).toContain('跨對話記憶');
     expect(html).toContain('記住 &lt;事實&gt;');
   });

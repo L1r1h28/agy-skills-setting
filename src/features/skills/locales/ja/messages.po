@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "公式フォルダに再出現した {count} 件のスキルを設定に従って自動で無効に戻しました：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "更新された {count} 件のスキルに保存済みのモードを再適用しました：{names}"
 
 msgid "Built-in skill \"{dirName}\" was not found."
 msgstr "組み込みスキル「{dirName}」が見つかりませんでした。"

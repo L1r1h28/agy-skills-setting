@@ -1,5 +1,5 @@
 /** @jsx h */
-import type { SkillRecord } from '../../skills/skill.types.ts';
+import type { SkillMode, SkillRecord } from '../../skills/skill.types.ts';
 
 export {
   type LocalizedSkillText,
@@ -74,10 +74,19 @@ declare global {
       div: HtmlProps;
       span: HtmlProps;
       p: HtmlProps;
-      label: HtmlProps;
-      input: HtmlProps;
+      button: HtmlProps;
     }
   }
+}
+
+export interface SkillModeLabels {
+  auto: string;
+  slash: string;
+  disable: string;
+  autoTitle: string;
+  slashTitle: string;
+  disableTitle: string;
+  groupLabel: string;
 }
 
 export interface SkillCardProps {
@@ -85,28 +94,42 @@ export interface SkillCardProps {
   displayName: string;
   displayDescription: string;
   emptyDescriptionLabel: string;
-  toggleTitle: string;
+  modeLabels: SkillModeLabels;
   expanded?: boolean;
   busy?: boolean;
 }
+
+const MODE_OPTIONS: readonly SkillMode[] = ['auto', 'slash', 'disable'];
 
 export function SkillCard({
   skill,
   displayName,
   displayDescription,
   emptyDescriptionLabel,
-  toggleTitle,
+  modeLabels,
   expanded = false,
   busy = false,
 }: SkillCardProps): string {
   const showDir = skill.dirName !== displayName;
   const className = [
     'skill-card',
-    skill.enabled ? '' : 'disabled',
+    skill.mode === 'disable' ? 'disabled' : '',
     expanded ? 'expanded' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  const titleByMode: Record<SkillMode, string> = {
+    auto: modeLabels.autoTitle,
+    slash: modeLabels.slashTitle,
+    disable: modeLabels.disableTitle,
+  };
+
+  const labelByMode: Record<SkillMode, string> = {
+    auto: modeLabels.auto,
+    slash: modeLabels.slash,
+    disable: modeLabels.disable,
+  };
 
   const node = (
     <article
@@ -122,15 +145,25 @@ export function SkillCard({
         <p class="skill-desc">{displayDescription || emptyDescriptionLabel}</p>
       </div>
       <div class="skill-actions">
-        <label class="switch" title={toggleTitle}>
-          <input
-            type="checkbox"
-            data-toggle={skill.dirName}
-            checked={skill.enabled}
-            disabled={busy}
-          />
-          <span class="slider" />
-        </label>
+        <div class="mode-segmented" role="radiogroup" aria-label={modeLabels.groupLabel}>
+          {MODE_OPTIONS.map((mode) => {
+            const active = skill.mode === mode;
+            return (
+              <button
+                type="button"
+                role="radio"
+                class={active ? 'mode-btn active' : 'mode-btn'}
+                aria-checked={active ? 'true' : 'false'}
+                data-skill-dir={skill.dirName}
+                data-mode={mode}
+                title={titleByMode[mode]}
+                disabled={busy}
+              >
+                {labelByMode[mode]}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </article>
   );
@@ -189,11 +222,50 @@ export const SKILL_CARD_CLIENT_SCRIPT = `
         const showDir = skill.dirName !== display.name;
         const expanded = opts.expandedDirName === skill.dirName;
         const descText = display.description || opts.t('(No description)');
-        const toggleTitle = opts.t(skill.enabled ? 'Click to disable' : 'Click to enable');
+        const modes = [
+          {
+            value: 'auto',
+            label: opts.t('Auto'),
+            title: opts.t('Auto: model can trigger automatically (normal skill)'),
+          },
+          {
+            value: 'slash',
+            label: opts.t('Slash'),
+            title: opts.t('Slash only: disable-model-invocation (saves context)'),
+          },
+          {
+            value: 'disable',
+            label: opts.t('Disable'),
+            title: opts.t('Disable: turn off both auto-trigger and slash command'),
+          },
+        ];
+
+        const buttonsHtml = modes
+          .map((item) => {
+            const active = skill.mode === item.value;
+            return (
+              '<button type="button" role="radio" class="mode-btn' +
+              (active ? ' active' : '') +
+              '" aria-checked="' +
+              (active ? 'true' : 'false') +
+              '" data-skill-dir="' +
+              escapeHtml(skill.dirName) +
+              '" data-mode="' +
+              item.value +
+              '" title="' +
+              escapeHtml(item.title) +
+              '"' +
+              (opts.busy ? ' disabled' : '') +
+              '>' +
+              escapeHtml(item.label) +
+              '</button>'
+            );
+          })
+          .join('');
 
         return (
           '<article class="skill-card' +
-          (skill.enabled ? '' : ' disabled') +
+          (skill.mode === 'disable' ? ' disabled' : '') +
           (expanded ? ' expanded' : '') +
           '" data-skill-card="' +
           escapeHtml(skill.dirName) +
@@ -212,17 +284,11 @@ export const SKILL_CARD_CLIENT_SCRIPT = `
           '</p>' +
           '</div>' +
           '<div class="skill-actions">' +
-          '<label class="switch" title="' +
-          escapeHtml(toggleTitle) +
+          '<div class="mode-segmented" role="radiogroup" aria-label="' +
+          escapeHtml(opts.t('Skill mode')) +
           '">' +
-          '<input type="checkbox" data-toggle="' +
-          escapeHtml(skill.dirName) +
-          '"' +
-          (skill.enabled ? ' checked' : '') +
-          (opts.busy ? ' disabled' : '') +
-          ' />' +
-          '<span class="slider"></span>' +
-          '</label>' +
+          buttonsHtml +
+          '</div>' +
           '</div>' +
           '</article>'
         );

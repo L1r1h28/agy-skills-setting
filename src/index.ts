@@ -7,7 +7,7 @@ const paths = resolveSkillPaths();
 
 const server = new McpStdioServer({
   name: 'agy-skills-setting',
-  version: '0.1.0',
+  version: '0.2.0',
 });
 
 registerSkillTools(server, paths);

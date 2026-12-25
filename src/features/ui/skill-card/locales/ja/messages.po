@@ -8,8 +8,23 @@ msgstr ""
 msgid "(No description)"
 msgstr "（説明なし）"
 
-msgid "Click to disable"
-msgstr "クリックして無効化"
+msgid "Skill mode"
+msgstr "スキルモード"
 
-msgid "Click to enable"
-msgstr "クリックして有効化"
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "コマンド"
+
+msgid "Disable"
+msgstr "無効"
+
+msgid "Auto: model can trigger automatically (normal skill)"
+msgstr "自動：モデルによる自動呼び出しを有効化（通常スキル）"
+
+msgid "Slash only: disable-model-invocation (saves context)"
+msgstr "コマンドのみ：disable-model-invocation を設定（コンテキスト節約）"
+
+msgid "Disable: turn off both auto-trigger and slash command"
+msgstr "無効：自動呼び出しと /コマンドの両方をオフにする"

@@ -5,8 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "检测到官方重新出现 {count} 个技能，已按你的设置自动移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "检测到 {count} 个技能已更新，已按你的设置重新应用模式：{names}"
 
 msgid "Built-in skill \"{dirName}\" was not found."
 msgstr "找不到内置技能“{dirName}”。"

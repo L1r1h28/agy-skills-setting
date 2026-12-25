@@ -1,9 +1,9 @@
-/* Skill card component and toggle switch styles */
+/* Skill card component and 3-way segmented mode control (Antigravity host tokens) */
 .skill-card {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 14px 16px;
   border-radius: 10px;
   border: 1px solid var(--bd-2);
@@ -70,58 +70,66 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  margin-top: 4px;
 }
 
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 42px;
-  height: 24px;
-  cursor: pointer;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-3);
-  border: 1px solid var(--bd-1);
+.mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   border-radius: 999px;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  background: var(--seg-track-bg);
+  border: 1px solid var(--seg-track-bd);
 }
 
-.slider::before {
-  content: "";
-  position: absolute;
-  height: 18px;
-  width: 18px;
-  left: 2px;
-  top: 2px;
-  border-radius: 50%;
-  background: var(--fg-inverse);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font);
+  font-size: 0.9em;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.switch input:checked + .slider {
-  background: var(--accent);
-  border-color: var(--accent);
+.mode-btn:hover:not(.active):not(:disabled) {
+  color: var(--fg-1);
 }
 
-.switch input:checked + .slider::before {
-  transform: translateX(18px);
-}
-
-.switch input:focus-visible + .slider {
+.mode-btn:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 35%, transparent);
 }
 
-.switch input:disabled + .slider {
+.mode-btn.active {
+  background: var(--seg-active-bg);
+  color: var(--fg-1);
+  border-color: var(--seg-active-bd);
+  box-shadow: var(--seg-active-shadow);
+}
+
+.mode-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .skill-card {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .skill-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }

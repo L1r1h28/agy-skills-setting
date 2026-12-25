@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { listBuiltInSkills, setSkillEnabled } from './features/skills/skill.fs.ts';
+import { listBuiltInSkills, setSkillMode } from './features/skills/skill.fs.ts';
+import { normalizeSkillMode, type SkillMode } from './features/skills/skill.types.ts';
 import { SKILL_CATALOGS } from './features/skills/skill.i18n.ts';
 import { SKILL_TRANSLATIONS } from './features/ui/skill-card/skill-card.i18n.ts';
 import { UI_CATALOGS } from './features/ui/ui.i18n.ts';
@@ -25,23 +26,26 @@ function collectKnownUiKeys(): string[] {
 }
 
 function printHelp(): void {
-  console.log(`agy-skills-setting CLI — manage skill toggles and user language packs
+  console.log(`agy-skills-setting CLI — manage skill modes and user language packs
 
 Usage:
   bun run cli <command> [options]
 
 Commands:
-  list, status              Show current skill toggle states
-    --filter <all|enabled|disabled>  Filter skills by state (default: all)
+  list, status              Show current skill modes
+    --filter <all|auto|slash|disable>  Filter skills by mode (default: all)
     --json                  Output structured JSON
 
-  enable <dirName...>       Enable one or more skills
+  auto <dirName...>         Set one or more skills to auto mode (model + slash)
     --json                  Output structured JSON
 
-  disable <dirName...>      Disable one or more skills
+  slash <dirName...>        Set one or more skills to slash-only mode
     --json                  Output structured JSON
 
-  toggle <dirName> <on|off> Set a single skill's state (on/off/true/false)
+  disable <dirName...>      Disable one or more skills (model + slash off)
+    --json                  Output structured JSON
+
+  set <mode> <dirName...>   Set skills to a mode (auto|slash|disable)
     --json                  Output structured JSON
 
   keys                      List translatable UI keys and detected skills
@@ -340,16 +344,20 @@ async function cmdValidate(
 async function cmdList(flags: Record<string, string | boolean>): Promise<void> {
   const paths = resolveSkillPaths();
   const filterRaw = typeof flags['--filter'] === 'string' ? flags['--filter'].toLowerCase() : 'all';
-  if (filterRaw !== 'all' && filterRaw !== 'enabled' && filterRaw !== 'disabled') {
-    console.error('Error: --filter must be one of: all, enabled, disabled');
+  if (
+    filterRaw !== 'all' &&
+    filterRaw !== 'auto' &&
+    filterRaw !== 'slash' &&
+    filterRaw !== 'disable'
+  ) {
+    console.error('Error: --filter must be one of: all, auto, slash, disable');
     process.exit(1);
   }
 
   const state = await listBuiltInSkills(paths, { reconcile: true });
   const skills = state.skills.filter((skill) => {
-    if (filterRaw === 'enabled') return skill.enabled;
-    if (filterRaw === 'disabled') return !skill.enabled;
-    return true;
+    if (filterRaw === 'all') return true;
+    return skill.mode === filterRaw;
   });
 
   if (flags['--json']) {
@@ -357,9 +365,10 @@ async function cmdList(flags: Record<string, string | boolean>): Promise<void> {
       JSON.stringify(
         {
           total: state.total,
-          enabledCount: state.enabledCount,
+          autoCount: state.autoCount,
+          slashCount: state.slashCount,
           disabledCount: state.disabledCount,
-          autoDisabled: state.autoDisabled,
+          reconciled: state.reconciled,
           filter: filterRaw,
           skills,
         },
@@ -371,26 +380,27 @@ async function cmdList(flags: Record<string, string | boolean>): Promise<void> {
   }
 
   console.log(
-    `Skills: ${state.total} total (${state.enabledCount} enabled, ${state.disabledCount} disabled)`,
+    `Skills: ${state.total} total (${state.autoCount} auto, ${state.slashCount} slash, ${state.disabledCount} disabled)`,
   );
-  if (state.autoDisabled.length > 0) {
-    console.log(`Auto-moved back to disabled: ${state.autoDisabled.join(', ')}`);
+  if (state.reconciled.length > 0) {
+    console.log(`Re-applied saved mode: ${state.reconciled.join(', ')}`);
   }
   for (const skill of skills) {
-    const mark = skill.enabled ? '[ON ]' : '[OFF]';
+    const mark =
+      skill.mode === 'auto' ? '[AUTO ]' : skill.mode === 'slash' ? '[SLASH]' : '[OFF  ]';
     const tag = skill.source === 'plugin' ? ' (plugin)' : '';
     console.log(`  ${mark} ${skill.dirName}${tag}`);
   }
 }
 
-async function cmdSetEnabled(
+async function cmdSetMode(
   dirNames: string[],
-  enabled: boolean,
+  mode: SkillMode,
   flags: Record<string, string | boolean>,
 ): Promise<void> {
   if (dirNames.length === 0) {
     console.error(
-      `Error: at least one skill dirName is required. Example: bun run cli ${enabled ? 'enable' : 'disable'} memory`,
+      `Error: at least one skill dirName is required. Example: bun run cli ${mode} memory`,
     );
     process.exit(1);
   }
@@ -400,7 +410,7 @@ async function cmdSetEnabled(
 
   for (const dirName of dirNames) {
     try {
-      const res = await setSkillEnabled(paths, dirName, enabled);
+      const res = await setSkillMode(paths, dirName, mode);
       results.push({ dirName, ok: true, action: res.action });
     } catch (error) {
       results.push({
@@ -412,11 +422,11 @@ async function cmdSetEnabled(
   }
 
   if (flags['--json']) {
-    console.log(JSON.stringify({ enabled, results }, null, 2));
+    console.log(JSON.stringify({ mode, results }, null, 2));
   } else {
     for (const r of results) {
       if (r.ok) {
-        console.log(`[OK] ${r.dirName}: ${r.action}`);
+        console.log(`[OK] ${r.dirName}: ${mode} (${r.action})`);
       } else {
         console.error(`[FAIL] ${r.dirName}: ${r.error}`);
       }
@@ -428,31 +438,17 @@ async function cmdSetEnabled(
   }
 }
 
-async function cmdToggle(
+async function cmdSet(
   positionals: string[],
   flags: Record<string, string | boolean>,
 ): Promise<void> {
-  const dirName = positionals[0]?.trim() ?? '';
-  const rawValue = positionals[1]?.trim().toLowerCase() ?? '';
-  let enabled: boolean | undefined;
-
-  if (rawValue === 'on' || rawValue === 'true' || rawValue === 'enable' || rawValue === '1') {
-    enabled = true;
-  } else if (
-    rawValue === 'off' ||
-    rawValue === 'false' ||
-    rawValue === 'disable' ||
-    rawValue === '0'
-  ) {
-    enabled = false;
-  }
-
-  if (!dirName || enabled === undefined) {
-    console.error('Error: usage: bun run cli toggle <dirName> <on|off|true|false>');
+  const mode = normalizeSkillMode(positionals[0]?.trim().toLowerCase());
+  const dirNames = positionals.slice(1);
+  if (!mode || dirNames.length === 0) {
+    console.error('Error: usage: bun run cli set <auto|slash|disable> <dirName...>');
     process.exit(1);
   }
-
-  await cmdSetEnabled([dirName], enabled, flags);
+  await cmdSetMode(dirNames, mode, flags);
 }
 
 async function main(): Promise<void> {
@@ -470,14 +466,17 @@ async function main(): Promise<void> {
     case 'status':
       await cmdList(flags);
       break;
-    case 'enable':
-      await cmdSetEnabled(rest, true, flags);
+    case 'auto':
+      await cmdSetMode(rest, 'auto', flags);
+      break;
+    case 'slash':
+      await cmdSetMode(rest, 'slash', flags);
       break;
     case 'disable':
-      await cmdSetEnabled(rest, false, flags);
+      await cmdSetMode(rest, 'disable', flags);
       break;
-    case 'toggle':
-      await cmdToggle(rest, flags);
+    case 'set':
+      await cmdSet(rest, flags);
       break;
     case 'keys':
     case 'list-keys':

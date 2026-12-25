@@ -1,19 +1,19 @@
 {
   "agy-skills-setting-translation": {
     "sourceName": "agy-skills-setting-translation",
-    "sourceDescription": "Add, update, or validate custom natural-language translation packs for the agy-skills-setting plugin (UI strings, components, and detected built-in skills). Use when translating this plugin into a new language or overriding existing translations under translations/.",
+    "sourceDescription": "Manage agy-skills-setting skill modes (list/auto/slash/disable/set) and add, update, or validate custom natural-language translation packs (UI strings, components, and detected built-in skills). Use when checking or switching skill modes via CLI, translating this plugin into a new language, or overriding existing translations under translations/.",
     "translations": {
       "zh-TW": {
-        "name": "技能管理器翻譯工具",
-        "description": "為 agy-skills-setting 新增、更新或驗證任意語言的自訂翻譯包（UI 字串與偵測到的內建技能）。"
+        "name": "技能管理器助手",
+        "description": "透過 CLI 切換技能模式（auto / slash / disable），並新增、更新或驗證任意語言的自訂翻譯包。"
       },
       "zh-CN": {
-        "name": "技能管理器翻译工具",
-        "description": "为 agy-skills-setting 新增、更新或验证任意语言的自定义翻译包（UI 字符串与检测到的内置技能）。"
+        "name": "技能管理器助手",
+        "description": "通过 CLI 切换技能模式（auto / slash / disable），并新增、更新或验证任意语言的自定义翻译包。"
       },
       "ja": {
-        "name": "スキル管理ツール翻訳",
-        "description": "agy-skills-setting プラグイン向けに任意の言語のカスタム翻訳パック（UI・組み込みスキル）を追加・更新・検証します。"
+        "name": "スキル管理アシスタント",
+        "description": "CLI でスキルモード（auto / slash / disable）を切り替え、任意の言語のカスタム翻訳パックを追加・更新・検証します。"
       }
     }
   },

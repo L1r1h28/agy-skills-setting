@@ -112,7 +112,7 @@ async function openFolderInFileManager(folderPath) {
 }
 
 // src/features/skills/skill.fs.ts
-import { cp, mkdir as mkdir3, readdir, readFile as readFile2, rename, rm, stat } from "node:fs/promises";
+import { readdir, readFile as readFile2, stat, writeFile as writeFile2 } from "node:fs/promises";
 import { join } from "node:path";
 
 // src/shared/paths.ts
@@ -135,14 +135,12 @@ function resolveSkillPaths() {
   const pluginRoot = process.env.AGY_SKILLS_PLUGIN_ROOT ? resolve(process.env.AGY_SKILLS_PLUGIN_ROOT) : DEFAULT_PLUGIN_ROOT;
   const builtinSkillsDir = process.env.AGY_SKILLS_BUILTIN_DIR ? resolve(process.env.AGY_SKILLS_BUILTIN_DIR) : resolve(homedir(), ".gemini", "antigravity", "builtin", "skills");
   const pluginSkillsDir = resolve(pluginRoot, "skills");
-  const disabledSkillsDir = resolve(pluginRoot, "disabled-skills");
   const settingsFilePath = resolve(pluginRoot, "settings.json");
   const translationsDir = resolve(pluginRoot, "translations");
   return {
     builtinSkillsDir,
     pluginRoot,
     pluginSkillsDir,
-    disabledSkillsDir,
     settingsFilePath,
     translationsDir
   };
@@ -162,12 +160,43 @@ function resolveSafeChildDir(baseDir, skillDirName) {
 }
 
 // src/features/skills/skill.frontmatter.ts
+var KEY_DISABLE_MODEL = "disable-model-invocation";
+var KEY_DISABLE_SLASH = "disable-slash-command";
 function unquote(value) {
   const trimmed = value.trim();
   if (trimmed.length >= 2 && (trimmed.startsWith('"') && trimmed.endsWith('"') || trimmed.startsWith("'") && trimmed.endsWith("'"))) {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
+}
+function parseYamlBoolean(value) {
+  const normalized = unquote(value).toLowerCase();
+  if (normalized === "true")
+    return true;
+  if (normalized === "false")
+    return false;
+  return;
+}
+function findFrontmatterSpan(markdown) {
+  const eol = markdown.includes(`\r
+`) ? `\r
+` : `
+`;
+  const openPrefix = `---${eol}`;
+  if (!markdown.startsWith(openPrefix)) {
+    return null;
+  }
+  const blockStart = openPrefix.length;
+  const closePattern = new RegExp(`(?:^|${eol === `\r
+` ? "\\r\\n" : "\\n"})---(?=${eol === `\r
+` ? "\\r\\n" : "\\n"}|$)`);
+  const rest = markdown.slice(blockStart);
+  const match = closePattern.exec(rest);
+  if (!match) {
+    return null;
+  }
+  const blockEnd = blockStart + match.index;
+  return { eol, blockStart, blockEnd };
 }
 function parseSkillFrontmatter(markdown) {
   const normalized = markdown.replace(/\r\n/g, `
@@ -195,6 +224,18 @@ function parseSkillFrontmatter(markdown) {
       continue;
     const key = match[1];
     const rawValue = (match[2] ?? "").trim();
+    if (key === KEY_DISABLE_MODEL) {
+      const bool = parseYamlBoolean(rawValue);
+      if (bool !== undefined)
+        result.disableModelInvocation = bool;
+      continue;
+    }
+    if (key === KEY_DISABLE_SLASH) {
+      const bool = parseYamlBoolean(rawValue);
+      if (bool !== undefined)
+        result.disableSlashCommand = bool;
+      continue;
+    }
     if (key !== "name" && key !== "description") {
       continue;
     }
@@ -226,6 +267,62 @@ function parseSkillFrontmatter(markdown) {
   }
   return result;
 }
+function patchSkillFrontmatter(markdown, flags) {
+  const span = findFrontmatterSpan(markdown);
+  if (!span) {
+    if (!flags.disableModelInvocation && !flags.disableSlashCommand) {
+      return markdown;
+    }
+    const eol = markdown.includes(`\r
+`) ? `\r
+` : `
+`;
+    const headerLines = ["---"];
+    if (flags.disableModelInvocation)
+      headerLines.push(`${KEY_DISABLE_MODEL}: true`);
+    if (flags.disableSlashCommand)
+      headerLines.push(`${KEY_DISABLE_SLASH}: true`);
+    headerLines.push("---");
+    return `${headerLines.join(eol)}${eol}${markdown}`;
+  }
+  const { eol, blockStart, blockEnd } = span;
+  const blockText = markdown.slice(blockStart, blockEnd);
+  const rawLines = blockText ? blockText.split(eol) : [];
+  const nextLines = [];
+  let wroteModel = false;
+  let wroteSlash = false;
+  for (const line of rawLines) {
+    if (!line.startsWith(" ") && !line.startsWith("\t") && !line.trim().startsWith("#")) {
+      const match = /^([A-Za-z0-9_-]+):\s*/.exec(line);
+      if (match) {
+        const key = match[1];
+        if (key === KEY_DISABLE_MODEL) {
+          if (flags.disableModelInvocation && !wroteModel) {
+            nextLines.push(`${KEY_DISABLE_MODEL}: true`);
+            wroteModel = true;
+          }
+          continue;
+        }
+        if (key === KEY_DISABLE_SLASH) {
+          if (flags.disableSlashCommand && !wroteSlash) {
+            nextLines.push(`${KEY_DISABLE_SLASH}: true`);
+            wroteSlash = true;
+          }
+          continue;
+        }
+      }
+    }
+    nextLines.push(line);
+  }
+  if (flags.disableModelInvocation && !wroteModel) {
+    nextLines.push(`${KEY_DISABLE_MODEL}: true`);
+  }
+  if (flags.disableSlashCommand && !wroteSlash) {
+    nextLines.push(`${KEY_DISABLE_SLASH}: true`);
+  }
+  const nextBlock = nextLines.join(eol);
+  return `${markdown.slice(0, blockStart)}${nextBlock}${markdown.slice(blockEnd)}`;
+}
 
 // src/features/skills/locales/ja/messages.po
 var messages_default = `msgid ""
@@ -235,8 +332,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\\n"
 "Content-Transfer-Encoding: 8bit\\n"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "公式フォルダに再出現した {count} 件のスキルを設定に従って自動で無効に戻しました：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "更新された {count} 件のスキルに保存済みのモードを再適用しました：{names}"
 
 msgid "Built-in skill \\"{dirName}\\" was not found."
 msgstr "組み込みスキル「{dirName}」が見つかりませんでした。"
@@ -253,8 +350,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\\n"
 "Content-Transfer-Encoding: 8bit\\n"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "检测到官方重新出现 {count} 个技能，已按你的设置自动移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "检测到 {count} 个技能已更新，已按你的设置重新应用模式：{names}"
 
 msgid "Built-in skill \\"{dirName}\\" was not found."
 msgstr "找不到内置技能“{dirName}”。"
@@ -271,8 +368,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\\n"
 "Content-Transfer-Encoding: 8bit\\n"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "偵測到官方重新出現 {count} 個技能，已依你的設定自動移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "偵測到 {count} 個技能已更新，已依你的設定重新套用模式：{names}"
 
 msgid "Built-in skill \\"{dirName}\\" was not found."
 msgstr "找不到內建技能「{dirName}」。"
@@ -297,6 +394,35 @@ function tSkill(locale, source, params) {
 // src/features/skills/skill.settings.ts
 import { mkdir as mkdir2, readFile, writeFile } from "node:fs/promises";
 import { dirname as dirname2 } from "node:path";
+
+// src/features/skills/skill.types.ts
+function normalizeSkillMode(value) {
+  if (value === "auto" || value === "slash" || value === "disable") {
+    return value;
+  }
+  return;
+}
+function deriveSkillMode(flags) {
+  if (flags.disableModelInvocation && flags.disableSlashCommand) {
+    return "disable";
+  }
+  if (flags.disableModelInvocation) {
+    return "slash";
+  }
+  return "auto";
+}
+function modeToFrontmatterFlags(mode) {
+  switch (mode) {
+    case "auto":
+      return { disableModelInvocation: false, disableSlashCommand: false };
+    case "slash":
+      return { disableModelInvocation: true, disableSlashCommand: false };
+    case "disable":
+      return { disableModelInvocation: true, disableSlashCommand: true };
+  }
+}
+
+// src/features/skills/skill.settings.ts
 function normalizeLocaleSetting(value) {
   if (typeof value !== "string")
     return;
@@ -309,20 +435,27 @@ function normalizeFontSize(value) {
   }
   return "md";
 }
+function normalizeSkillModes(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const entries = Object.entries(value).map(([key, rawMode]) => [key.trim(), normalizeSkillMode(rawMode)]).filter((entry) => entry[0].length > 0 && entry[1] !== undefined).sort((a, b) => a[0].localeCompare(b[0], "en"));
+  return Object.fromEntries(entries);
+}
 async function loadSettings(settingsFilePath) {
   try {
-    const raw = await readFile(settingsFilePath, "utf8");
+    const raw = (await readFile(settingsFilePath, "utf8")).replace(/^\uFEFF/, "");
     const parsed = JSON.parse(raw);
-    const disabledSkills = Array.isArray(parsed.disabledSkills) ? Array.from(new Set(parsed.disabledSkills.filter((name) => typeof name === "string" && name.trim().length > 0))).sort((a, b) => a.localeCompare(b, "en")) : [];
+    const skillModes = normalizeSkillModes(parsed.skillModes);
     const locale = normalizeLocaleSetting(parsed.locale);
     return {
-      disabledSkills,
+      skillModes,
       fontSize: normalizeFontSize(parsed.fontSize),
       ...locale ? { locale } : {}
     };
   } catch {
     return {
-      disabledSkills: [],
+      skillModes: {},
       fontSize: "md"
     };
   }
@@ -331,7 +464,7 @@ async function saveSettings(settingsFilePath, settings) {
   await mkdir2(dirname2(settingsFilePath), { recursive: true });
   const locale = normalizeLocaleSetting(settings.locale);
   const payload = {
-    disabledSkills: Array.from(new Set(settings.disabledSkills)).sort((a, b) => a.localeCompare(b, "en")),
+    skillModes: normalizeSkillModes(settings.skillModes),
     fontSize: normalizeFontSize(settings.fontSize),
     ...locale ? { locale } : {}
   };
@@ -363,207 +496,149 @@ async function listSubdirectories(baseDir) {
   const entries = await readdir(baseDir, { withFileTypes: true });
   return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name);
 }
-async function readSkillMeta(skillDir, dirName) {
+async function resolveSkillMdPath(paths, dirName) {
+  const pluginSkillDir = resolveSafeChildDir(paths.pluginSkillsDir, dirName);
+  const pluginSkillMd = join(pluginSkillDir, "SKILL.md");
+  if (await existsFile(pluginSkillMd)) {
+    return pluginSkillMd;
+  }
+  const builtinSkillDir = resolveSafeChildDir(paths.builtinSkillsDir, dirName);
+  const builtinSkillMd = join(builtinSkillDir, "SKILL.md");
+  if (await existsFile(builtinSkillMd)) {
+    return builtinSkillMd;
+  }
+  return null;
+}
+async function readSkillRecord(skillDir, dirName, source) {
   const skillMdPath = join(skillDir, "SKILL.md");
   try {
     const raw = await readFile2(skillMdPath, "utf8");
     const parsed = parseSkillFrontmatter(raw);
     const name = parsed.name?.trim() || dirName;
     const description = parsed.description?.trim() || "";
+    const disableModelInvocation = parsed.disableModelInvocation === true;
+    const disableSlashCommand = parsed.disableSlashCommand === true;
     return {
+      dirName,
       name,
       description,
-      metaChars: name.length + description.length
+      mode: deriveSkillMode({ disableModelInvocation, disableSlashCommand }),
+      disableModelInvocation,
+      disableSlashCommand,
+      metaChars: name.length + description.length,
+      source
     };
   } catch {
     return {
+      dirName,
       name: dirName,
       description: "",
-      metaChars: dirName.length
+      mode: "auto",
+      disableModelInvocation: false,
+      disableSlashCommand: false,
+      metaChars: dirName.length,
+      source
     };
   }
-}
-async function moveDirectory(sourceDir, targetDir) {
-  try {
-    await rename(sourceDir, targetDir);
-  } catch (error) {
-    const code = error?.code;
-    if (code !== "EXDEV") {
-      throw error;
-    }
-    await cp(sourceDir, targetDir, { recursive: true, force: false, errorOnExist: true });
-    await rm(sourceDir, { recursive: true, force: true });
-  }
-}
-var KNOWN_PLUGIN_SKILLS = new Set(["agy-skills-setting-translation"]);
-async function getPluginSkillSet(paths, disabledDirs) {
-  const pluginActiveDirs = await listSubdirectories(paths.pluginSkillsDir);
-  const activeSet = new Set(pluginActiveDirs);
-  const allSet = new Set(pluginActiveDirs);
-  for (const dirName of disabledDirs) {
-    if (KNOWN_PLUGIN_SKILLS.has(dirName)) {
-      allSet.add(dirName);
-    }
-  }
-  return { activeSet, allSet };
 }
 async function reconcileWithSettings(paths) {
-  const hasSettingsFile = await existsFile(paths.settingsFilePath);
   const settings = await loadSettings(paths.settingsFilePath);
-  const disabledPref = new Set(settings.disabledSkills);
-  const [activeDirs, disabledDirs] = await Promise.all([
-    listSubdirectories(paths.builtinSkillsDir),
-    listSubdirectories(paths.disabledSkillsDir)
-  ]);
-  const { allSet: pluginSkillSet } = await getPluginSkillSet(paths, disabledDirs);
-  const activeSet = new Set(activeDirs);
-  const disabledSet = new Set(disabledDirs);
-  if (!hasSettingsFile) {
-    let seeded = false;
-    for (const dirName of disabledSet) {
-      if (!activeSet.has(dirName) && !pluginSkillSet.has(dirName)) {
-        disabledPref.add(dirName);
-        seeded = true;
+  const overrides = Object.entries(settings.skillModes);
+  if (overrides.length === 0) {
+    return [];
+  }
+  const reconciled = [];
+  for (const [dirName, desiredMode] of overrides) {
+    let skillMdPath;
+    try {
+      skillMdPath = await resolveSkillMdPath(paths, dirName);
+    } catch {
+      continue;
+    }
+    if (!skillMdPath) {
+      continue;
+    }
+    const raw = await readFile2(skillMdPath, "utf8");
+    const parsed = parseSkillFrontmatter(raw);
+    const currentFlags = {
+      disableModelInvocation: parsed.disableModelInvocation === true,
+      disableSlashCommand: parsed.disableSlashCommand === true
+    };
+    const desiredFlags = modeToFrontmatterFlags(desiredMode);
+    if (currentFlags.disableModelInvocation !== desiredFlags.disableModelInvocation || currentFlags.disableSlashCommand !== desiredFlags.disableSlashCommand) {
+      const patched = patchSkillFrontmatter(raw, desiredFlags);
+      if (patched !== raw) {
+        await writeFile2(skillMdPath, patched, "utf8");
+        reconciled.push(dirName);
       }
     }
-    if (seeded) {
-      await saveSettings(paths.settingsFilePath, {
-        ...settings,
-        disabledSkills: Array.from(disabledPref)
-      });
-    }
   }
-  const autoDisabled = [];
-  for (const dirName of activeSet) {
-    const builtinPath = resolveSafeChildDir(paths.builtinSkillsDir, dirName);
-    const disabledPath = resolveSafeChildDir(paths.disabledSkillsDir, dirName);
-    if (disabledPref.has(dirName)) {
-      await mkdir3(paths.disabledSkillsDir, { recursive: true });
-      if (disabledSet.has(dirName)) {
-        await rm(disabledPath, { recursive: true, force: true });
-      }
-      await moveDirectory(builtinPath, disabledPath);
-      autoDisabled.push(dirName);
-    } else if (disabledSet.has(dirName)) {
-      await rm(disabledPath, { recursive: true, force: true });
-    }
-  }
-  return autoDisabled;
+  return reconciled;
 }
 async function listBuiltInSkills(paths, options) {
-  const autoDisabled = options?.reconcile === false ? [] : await reconcileWithSettings(paths);
-  const [activeDirs, disabledDirs] = await Promise.all([
+  const reconciled = options?.reconcile === false ? [] : await reconcileWithSettings(paths);
+  const [pluginDirs, builtinDirs, settings] = await Promise.all([
+    listSubdirectories(paths.pluginSkillsDir),
     listSubdirectories(paths.builtinSkillsDir),
-    listSubdirectories(paths.disabledSkillsDir)
+    loadSettings(paths.settingsFilePath)
   ]);
-  const { activeSet: pluginActiveSet, allSet: pluginAllSet } = await getPluginSkillSet(paths, disabledDirs);
-  const builtinActiveSet = new Set(activeDirs);
-  const builtinNames = Array.from(new Set([...activeDirs, ...disabledDirs.filter((name) => !pluginAllSet.has(name))]));
-  const pluginSkills = await Promise.all(Array.from(pluginAllSet).map(async (dirName) => {
-    const isActive = pluginActiveSet.has(dirName);
-    const authoritativeDir = isActive ? join(paths.pluginSkillsDir, dirName) : join(paths.disabledSkillsDir, dirName);
-    const meta = await readSkillMeta(authoritativeDir, dirName);
-    return {
-      dirName,
-      name: meta.name,
-      description: meta.description,
-      enabled: isActive,
-      metaChars: meta.metaChars,
-      source: "plugin"
-    };
-  }));
-  const builtinSkills = await Promise.all(builtinNames.map(async (dirName) => {
-    const isActive = builtinActiveSet.has(dirName);
-    const authoritativeDir = isActive ? join(paths.builtinSkillsDir, dirName) : join(paths.disabledSkillsDir, dirName);
-    const meta = await readSkillMeta(authoritativeDir, dirName);
-    return {
-      dirName,
-      name: meta.name,
-      description: meta.description,
-      enabled: isActive,
-      metaChars: meta.metaChars,
-      source: "builtin"
-    };
-  }));
+  const pluginSet = new Set(pluginDirs);
+  const uniqueBuiltinDirs = builtinDirs.filter((name) => !pluginSet.has(name));
+  const [pluginSkills, builtinSkills] = await Promise.all([
+    Promise.all(pluginDirs.map((dirName) => readSkillRecord(join(paths.pluginSkillsDir, dirName), dirName, "plugin"))),
+    Promise.all(uniqueBuiltinDirs.map((dirName) => readSkillRecord(join(paths.builtinSkillsDir, dirName), dirName, "builtin")))
+  ]);
   pluginSkills.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   builtinSkills.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   const skills = [...pluginSkills, ...builtinSkills];
-  const enabledCount = skills.filter((s) => s.enabled).length;
-  const settings = await loadSettings(paths.settingsFilePath);
+  let autoCount = 0;
+  let slashCount = 0;
+  let disabledCount = 0;
+  for (const skill of skills) {
+    if (skill.mode === "auto")
+      autoCount++;
+    else if (skill.mode === "slash")
+      slashCount++;
+    else
+      disabledCount++;
+  }
   return {
     builtinSkillsDir: paths.builtinSkillsDir,
-    disabledSkillsDir: paths.disabledSkillsDir,
     total: skills.length,
-    enabledCount,
-    disabledCount: skills.length - enabledCount,
-    autoDisabled,
+    autoCount,
+    slashCount,
+    disabledCount,
+    reconciled,
     fontSize: settings.fontSize,
     ...settings.locale ? { locale: settings.locale } : {},
     skills
   };
 }
-async function setSkillEnabled(paths, dirName, enabled, locale = "en") {
-  const pluginPath = resolveSafeChildDir(paths.pluginSkillsDir, dirName);
-  const isPluginSkill = KNOWN_PLUGIN_SKILLS.has(dirName) || await existsDir(pluginPath);
-  const activeBaseDir = isPluginSkill ? paths.pluginSkillsDir : paths.builtinSkillsDir;
-  const activePath = resolveSafeChildDir(activeBaseDir, dirName);
-  const disabledPath = resolveSafeChildDir(paths.disabledSkillsDir, dirName);
-  const [inActive, inDisabled, settings] = await Promise.all([
-    existsDir(activePath),
-    existsDir(disabledPath),
+async function setSkillMode(paths, dirName, mode, locale = "en") {
+  const skillMdPath = await resolveSkillMdPath(paths, dirName);
+  if (!skillMdPath) {
+    throw new Error(tSkill(locale, 'Built-in skill "{dirName}" was not found.', { dirName }));
+  }
+  const [raw, settings] = await Promise.all([
+    readFile2(skillMdPath, "utf8"),
     loadSettings(paths.settingsFilePath)
   ]);
-  const disabledPref = new Set(settings.disabledSkills);
-  let action;
-  if (enabled) {
-    if (inActive) {
-      if (inDisabled) {
-        await rm(disabledPath, { recursive: true, force: true });
-        action = "kept_new_and_removed_backup";
-      } else {
-        action = "already_enabled";
-      }
-    } else if (inDisabled) {
-      await mkdir3(activeBaseDir, { recursive: true });
-      if (await existsDir(activePath)) {
-        await rm(disabledPath, { recursive: true, force: true });
-        action = "kept_new_and_removed_backup";
-      } else {
-        await moveDirectory(disabledPath, activePath);
-        action = "enabled";
-      }
-    } else {
-      throw new Error(tSkill(locale, 'Built-in skill "{dirName}" was not found.', { dirName }));
-    }
-    disabledPref.delete(dirName);
-    await saveSettings(paths.settingsFilePath, {
-      ...settings,
-      disabledSkills: Array.from(disabledPref)
-    });
-  } else {
-    if (inActive) {
-      await mkdir3(paths.disabledSkillsDir, { recursive: true });
-      if (inDisabled) {
-        await rm(disabledPath, { recursive: true, force: true });
-        await moveDirectory(activePath, disabledPath);
-        action = "disabled_replaced_backup";
-      } else {
-        await moveDirectory(activePath, disabledPath);
-        action = "disabled";
-      }
-    } else if (inDisabled) {
-      action = "already_disabled";
-    } else {
-      throw new Error(tSkill(locale, 'Built-in skill "{dirName}" was not found.', { dirName }));
-    }
-    disabledPref.add(dirName);
-    await saveSettings(paths.settingsFilePath, {
-      ...settings,
-      disabledSkills: Array.from(disabledPref)
-    });
+  const desiredFlags = modeToFrontmatterFlags(mode);
+  const patched = patchSkillFrontmatter(raw, desiredFlags);
+  let action = "unchanged";
+  if (patched !== raw) {
+    await writeFile2(skillMdPath, patched, "utf8");
+    action = "updated";
   }
+  await saveSettings(paths.settingsFilePath, {
+    ...settings,
+    skillModes: {
+      ...settings.skillModes,
+      [dirName]: mode
+    }
+  });
   const state = await listBuiltInSkills(paths, { reconcile: false });
-  return { dirName, enabled, action, state };
+  return { dirName, mode, action, state };
 }
 
 // src/features/skills/skill.tools.ts
@@ -576,7 +651,7 @@ function registerSkillTools(server, paths) {
   server.registerTool({
     name: "list_skills",
     title: "List built-in skills",
-    description: "Reconciles user preferences and lists Antigravity built-in skills.",
+    description: "Reconciles user overrides and lists Antigravity built-in skills.",
     inputSchema: {
       type: "object",
       properties: {
@@ -588,10 +663,10 @@ function registerSkillTools(server, paths) {
     handler: async (args) => {
       const locale = normalizeLocale(typeof args.locale === "string" ? args.locale : undefined);
       const state = await listBuiltInSkills(paths, { reconcile: true });
-      const text = state.autoDisabled.length > 0 ? tSkill(locale, "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}", {
-        count: state.autoDisabled.length,
-        names: state.autoDisabled.join(", ")
-      }) : `Total: ${state.total} (${state.enabledCount} enabled, ${state.disabledCount} disabled)`;
+      const text = state.reconciled.length > 0 ? tSkill(locale, "Re-applied your saved mode to {count} updated skill(s): {names}", {
+        count: state.reconciled.length,
+        names: state.reconciled.join(", ")
+      }) : `Total: ${state.total} (${state.autoCount} auto, ${state.slashCount} slash, ${state.disabledCount} disabled)`;
       return {
         content: [{ type: "text", text }],
         structuredContent: state
@@ -599,32 +674,36 @@ function registerSkillTools(server, paths) {
     }
   });
   server.registerTool({
-    name: "toggle_skill",
-    title: "Toggle built-in skill",
-    description: "Safely enables or disables a single built-in skill and saves the preference.",
+    name: "set_skill_mode",
+    title: "Set skill mode",
+    description: "Updates a single skill frontmatter mode (auto, slash, or disable) and saves the preference.",
     inputSchema: {
       type: "object",
       properties: {
         dirName: { type: "string", description: "Skill directory name." },
-        enabled: { type: "boolean", description: "Desired enabled state." },
+        mode: {
+          type: "string",
+          enum: ["auto", "slash", "disable"],
+          description: "Desired invocation mode."
+        },
         locale: { type: "string", description: "Optional UI locale (en, zh-TW, zh-CN, ja)." }
       },
-      required: ["dirName", "enabled"],
+      required: ["dirName", "mode"],
       additionalProperties: false
     },
     _meta: APP_ONLY_META,
     handler: async (args) => {
       const dirName = typeof args.dirName === "string" ? args.dirName : "";
-      const enabled = typeof args.enabled === "boolean" ? args.enabled : undefined;
+      const mode = normalizeSkillMode(args.mode);
       const locale = normalizeLocale(typeof args.locale === "string" ? args.locale : undefined);
-      if (!dirName || enabled === undefined) {
+      if (!dirName || !mode) {
         return {
           isError: true,
-          content: [{ type: "text", text: "Invalid arguments: dirName and enabled are required." }]
+          content: [{ type: "text", text: "Invalid arguments: dirName and mode (auto|slash|disable) are required." }]
         };
       }
       try {
-        const result = await setSkillEnabled(paths, dirName, enabled, locale);
+        const result = await setSkillMode(paths, dirName, mode, locale);
         return {
           content: [{ type: "text", text: "OK" }],
           structuredContent: result
@@ -638,9 +717,9 @@ function registerSkillTools(server, paths) {
     }
   });
   server.registerTool({
-    name: "bulk_toggle_skills",
-    title: "Bulk toggle built-in skills",
-    description: "Safely enables or disables multiple built-in skills and saves preferences.",
+    name: "bulk_set_skill_mode",
+    title: "Bulk set skill mode",
+    description: "Updates multiple skills to a given frontmatter mode (auto, slash, or disable) and saves preferences.",
     inputSchema: {
       type: "object",
       properties: {
@@ -649,28 +728,32 @@ function registerSkillTools(server, paths) {
           items: { type: "string" },
           description: "Skill directory names to update."
         },
-        enabled: { type: "boolean", description: "Desired enabled state." },
+        mode: {
+          type: "string",
+          enum: ["auto", "slash", "disable"],
+          description: "Desired invocation mode."
+        },
         locale: { type: "string", description: "Optional UI locale (en, zh-TW, zh-CN, ja)." }
       },
-      required: ["dirNames", "enabled"],
+      required: ["dirNames", "mode"],
       additionalProperties: false
     },
     _meta: APP_ONLY_META,
     handler: async (args) => {
       const rawNames = Array.isArray(args.dirNames) ? args.dirNames : [];
       const dirNames = rawNames.filter((item) => typeof item === "string" && item.trim().length > 0);
-      const enabled = typeof args.enabled === "boolean" ? args.enabled : undefined;
+      const mode = normalizeSkillMode(args.mode);
       const locale = normalizeLocale(typeof args.locale === "string" ? args.locale : undefined);
-      if (enabled === undefined) {
+      if (!mode) {
         return {
           isError: true,
-          content: [{ type: "text", text: "Invalid arguments: enabled is required." }]
+          content: [{ type: "text", text: "Invalid arguments: mode (auto|slash|disable) is required." }]
         };
       }
       const errors = [];
       for (const dirName of dirNames) {
         try {
-          await setSkillEnabled(paths, dirName, enabled, locale);
+          await setSkillMode(paths, dirName, mode, locale);
         } catch (error) {
           errors.push(`${dirName}: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -968,26 +1051,32 @@ msgstr ""
 msgid "Built-in Skills"
 msgstr "組み込みスキル"
 
-msgid "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
-msgstr "Antigravity の公式組み込みスキルを管理します。無効化したスキルはプラグイン内の disabled-skills/ に移動され、新しい会話から反映されます。"
-
-msgid "Enabled"
-msgstr "有効"
-
-msgid "Disabled"
-msgstr "無効"
+msgid "Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations."
+msgstr "SKILL.md の frontmatter で Antigravity 組み込みスキルを管理します（自動／コマンドのみ／無効）。変更は新しい会話から反映されます。"
 
 msgid "All"
 msgstr "すべて"
 
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "コマンド"
+
+msgid "Disabled"
+msgstr "無効"
+
 msgid "Search skill name or description..."
 msgstr "スキル名または説明を検索..."
 
-msgid "Filter skills by status"
-msgstr "ステータスで絞り込み"
+msgid "Filter skills by mode"
+msgstr "モードで絞り込み"
 
-msgid "Enable Visible"
-msgstr "表示中を有効化"
+msgid "Auto Visible"
+msgstr "表示中を自動に"
+
+msgid "Slash Visible"
+msgstr "表示中をコマンドのみに"
 
 msgid "Disable Visible"
 msgstr "表示中を無効化"
@@ -1001,20 +1090,14 @@ msgstr "読み込み中..."
 msgid "Built-in directory:"
 msgstr "組み込みディレクトリ："
 
-msgid "Disabled storage:"
-msgstr "無効化スキルの保管先："
-
-msgid "(outside skills/, never loaded by Antigravity)"
-msgstr "（skills/ 配下ではないため Antigravity には読み込まれません）"
-
 msgid "No matching built-in skills found."
 msgstr "条件に一致する組み込みスキルが見つかりません。"
 
 msgid "Action failed"
 msgstr "操作に失敗しました"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "公式フォルダに再出現した {count} 件のスキルを設定に従って自動で無効に戻しました：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "更新された {count} 件のスキルに保存済みのモードを再適用しました：{names}"
 
 msgid "Language"
 msgstr "言語"
@@ -1049,29 +1132,35 @@ msgstr ""
 msgid "Built-in Skills"
 msgstr "内置技能"
 
-msgid "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
-msgstr "管理 Antigravity 官方内置技能。关闭后会移至插件的 disabled-skills/ 文件夹，新开对话后生效。"
-
-msgid "Enabled"
-msgstr "已开启"
-
-msgid "Disabled"
-msgstr "已关闭"
+msgid "Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations."
+msgstr "通过 SKILL.md frontmatter 管理 Antigravity 内置技能（自动、仅指令或停用），变更在新开对话后生效。"
 
 msgid "All"
 msgstr "全部"
 
+msgid "Auto"
+msgstr "自动"
+
+msgid "Slash"
+msgstr "仅指令"
+
+msgid "Disabled"
+msgstr "已停用"
+
 msgid "Search skill name or description..."
 msgstr "搜索技能名称或描述..."
 
-msgid "Filter skills by status"
-msgstr "按状态筛选技能"
+msgid "Filter skills by mode"
+msgstr "按模式筛选技能"
 
-msgid "Enable Visible"
-msgstr "开启显示项"
+msgid "Auto Visible"
+msgstr "显示项设为自动"
+
+msgid "Slash Visible"
+msgstr "显示项设为仅指令"
 
 msgid "Disable Visible"
-msgstr "关闭显示项"
+msgstr "停用显示项"
 
 msgid "Refresh"
 msgstr "刷新"
@@ -1082,20 +1171,14 @@ msgstr "加载中..."
 msgid "Built-in directory:"
 msgstr "内置目录："
 
-msgid "Disabled storage:"
-msgstr "停用暂存："
-
-msgid "(outside skills/, never loaded by Antigravity)"
-msgstr "（不在 skills/ 目录下，不会被 Antigravity 加载）"
-
 msgid "No matching built-in skills found."
 msgstr "找不到符合条件的内置技能。"
 
 msgid "Action failed"
 msgstr "操作失败"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "检测到官方重新出现 {count} 个技能，已按你的设置自动移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "检测到 {count} 个技能已更新，已按你的设置重新应用模式：{names}"
 
 msgid "Language"
 msgstr "语言"
@@ -1130,29 +1213,35 @@ msgstr ""
 msgid "Built-in Skills"
 msgstr "內建技能"
 
-msgid "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
-msgstr "管理 Antigravity 官方內建技能。關閉後會移至插件的 disabled-skills/ 資料夾，新開對話後生效。"
-
-msgid "Enabled"
-msgstr "已開啟"
-
-msgid "Disabled"
-msgstr "已關閉"
+msgid "Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations."
+msgstr "透過 SKILL.md frontmatter 管理 Antigravity 內建技能（自動、僅指令或停用），變更於新開對話後生效。"
 
 msgid "All"
 msgstr "全部"
 
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "僅指令"
+
+msgid "Disabled"
+msgstr "已停用"
+
 msgid "Search skill name or description..."
 msgstr "搜尋技能名稱或敘述..."
 
-msgid "Filter skills by status"
-msgstr "依狀態篩選技能"
+msgid "Filter skills by mode"
+msgstr "依模式篩選技能"
 
-msgid "Enable Visible"
-msgstr "開啟顯示項"
+msgid "Auto Visible"
+msgstr "顯示項設為自動"
+
+msgid "Slash Visible"
+msgstr "顯示項設為僅指令"
 
 msgid "Disable Visible"
-msgstr "關閉顯示項"
+msgstr "停用顯示項"
 
 msgid "Refresh"
 msgstr "重新整理"
@@ -1163,20 +1252,14 @@ msgstr "載入中..."
 msgid "Built-in directory:"
 msgstr "內建目錄："
 
-msgid "Disabled storage:"
-msgstr "停用暫存："
-
-msgid "(outside skills/, never loaded by Antigravity)"
-msgstr "（不在 skills/ 底下，不會被 Antigravity 載入）"
-
 msgid "No matching built-in skills found."
 msgstr "找不到符合條件的內建技能。"
 
 msgid "Action failed"
 msgstr "操作失敗"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "偵測到官方重新出現 {count} 個技能，已依你的設定自動移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "偵測到 {count} 個技能已更新，已依你的設定重新套用模式：{names}"
 
 msgid "Language"
 msgstr "語言"
@@ -1211,29 +1294,44 @@ msgstr ""
 msgid "(No description)"
 msgstr "（説明なし）"
 
-msgid "Click to disable"
-msgstr "クリックして無効化"
+msgid "Skill mode"
+msgstr "スキルモード"
 
-msgid "Click to enable"
-msgstr "クリックして有効化"
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "コマンド"
+
+msgid "Disable"
+msgstr "無効"
+
+msgid "Auto: model can trigger automatically (normal skill)"
+msgstr "自動：モデルによる自動呼び出しを有効化（通常スキル）"
+
+msgid "Slash only: disable-model-invocation (saves context)"
+msgstr "コマンドのみ：disable-model-invocation を設定（コンテキスト節約）"
+
+msgid "Disable: turn off both auto-trigger and slash command"
+msgstr "無効：自動呼び出しと /コマンドの両方をオフにする"
 `;
 // src/features/ui/skill-card/locales/skill-translations.json
 var skill_translations_default = {
   "agy-skills-setting-translation": {
     sourceName: "agy-skills-setting-translation",
-    sourceDescription: "Add, update, or validate custom natural-language translation packs for the agy-skills-setting plugin (UI strings, components, and detected built-in skills). Use when translating this plugin into a new language or overriding existing translations under translations/.",
+    sourceDescription: "Manage agy-skills-setting skill modes (list/auto/slash/disable/set) and add, update, or validate custom natural-language translation packs (UI strings, components, and detected built-in skills). Use when checking or switching skill modes via CLI, translating this plugin into a new language, or overriding existing translations under translations/.",
     translations: {
       "zh-TW": {
-        name: "技能管理器翻譯工具",
-        description: "為 agy-skills-setting 新增、更新或驗證任意語言的自訂翻譯包（UI 字串與偵測到的內建技能）。"
+        name: "技能管理器助手",
+        description: "透過 CLI 切換技能模式（auto / slash / disable），並新增、更新或驗證任意語言的自訂翻譯包。"
       },
       "zh-CN": {
-        name: "技能管理器翻译工具",
-        description: "为 agy-skills-setting 新增、更新或验证任意语言的自定义翻译包（UI 字符串与检测到的内置技能）。"
+        name: "技能管理器助手",
+        description: "通过 CLI 切换技能模式（auto / slash / disable），并新增、更新或验证任意语言的自定义翻译包。"
       },
       ja: {
-        name: "スキル管理ツール翻訳",
-        description: "agy-skills-setting プラグイン向けに任意の言語のカスタム翻訳パック（UI・組み込みスキル）を追加・更新・検証します。"
+        name: "スキル管理アシスタント",
+        description: "CLI でスキルモード（auto / slash / disable）を切り替え、任意の言語のカスタム翻訳パックを追加・更新・検証します。"
       }
     }
   },
@@ -1628,11 +1726,26 @@ msgstr ""
 msgid "(No description)"
 msgstr "（无描述）"
 
-msgid "Click to disable"
-msgstr "点击关闭"
+msgid "Skill mode"
+msgstr "技能模式"
 
-msgid "Click to enable"
-msgstr "点击开启"
+msgid "Auto"
+msgstr "自动"
+
+msgid "Slash"
+msgstr "仅指令"
+
+msgid "Disable"
+msgstr "停用"
+
+msgid "Auto: model can trigger automatically (normal skill)"
+msgstr "自动：允许模型自动触发（常规完整技能）"
+
+msgid "Slash only: disable-model-invocation (saves context)"
+msgstr "仅指令：设置 disable-model-invocation（节省 context，仅手动 /指令触发）"
+
+msgid "Disable: turn off both auto-trigger and slash command"
+msgstr "停用：同时关闭自动触发与 /指令"
 `;
 
 // src/features/ui/skill-card/locales/zh-TW/messages.po
@@ -1646,11 +1759,26 @@ msgstr ""
 msgid "(No description)"
 msgstr "（無敘述）"
 
-msgid "Click to disable"
-msgstr "點擊關閉"
+msgid "Skill mode"
+msgstr "技能模式"
 
-msgid "Click to enable"
-msgstr "點擊開啟"
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "僅指令"
+
+msgid "Disable"
+msgstr "停用"
+
+msgid "Auto: model can trigger automatically (normal skill)"
+msgstr "自動：允許模型自動觸發（一般完整技能）"
+
+msgid "Slash only: disable-model-invocation (saves context)"
+msgstr "僅指令：設定 disable-model-invocation（節省 context，僅手動 /指令觸發）"
+
+msgid "Disable: turn off both auto-trigger and slash command"
+msgstr "停用：同時關閉自動觸發與 /指令"
 `;
 
 // src/features/ui/skill-card/skill-card.i18n.ts
@@ -1717,11 +1845,50 @@ var SKILL_CARD_CLIENT_SCRIPT = `
         const showDir = skill.dirName !== display.name;
         const expanded = opts.expandedDirName === skill.dirName;
         const descText = display.description || opts.t('(No description)');
-        const toggleTitle = opts.t(skill.enabled ? 'Click to disable' : 'Click to enable');
+        const modes = [
+          {
+            value: 'auto',
+            label: opts.t('Auto'),
+            title: opts.t('Auto: model can trigger automatically (normal skill)'),
+          },
+          {
+            value: 'slash',
+            label: opts.t('Slash'),
+            title: opts.t('Slash only: disable-model-invocation (saves context)'),
+          },
+          {
+            value: 'disable',
+            label: opts.t('Disable'),
+            title: opts.t('Disable: turn off both auto-trigger and slash command'),
+          },
+        ];
+
+        const buttonsHtml = modes
+          .map((item) => {
+            const active = skill.mode === item.value;
+            return (
+              '<button type="button" role="radio" class="mode-btn' +
+              (active ? ' active' : '') +
+              '" aria-checked="' +
+              (active ? 'true' : 'false') +
+              '" data-skill-dir="' +
+              escapeHtml(skill.dirName) +
+              '" data-mode="' +
+              item.value +
+              '" title="' +
+              escapeHtml(item.title) +
+              '"' +
+              (opts.busy ? ' disabled' : '') +
+              '>' +
+              escapeHtml(item.label) +
+              '</button>'
+            );
+          })
+          .join('');
 
         return (
           '<article class="skill-card' +
-          (skill.enabled ? '' : ' disabled') +
+          (skill.mode === 'disable' ? ' disabled' : '') +
           (expanded ? ' expanded' : '') +
           '" data-skill-card="' +
           escapeHtml(skill.dirName) +
@@ -1740,17 +1907,11 @@ var SKILL_CARD_CLIENT_SCRIPT = `
           '</p>' +
           '</div>' +
           '<div class="skill-actions">' +
-          '<label class="switch" title="' +
-          escapeHtml(toggleTitle) +
+          '<div class="mode-segmented" role="radiogroup" aria-label="' +
+          escapeHtml(opts.t('Skill mode')) +
           '">' +
-          '<input type="checkbox" data-toggle="' +
-          escapeHtml(skill.dirName) +
-          '"' +
-          (skill.enabled ? ' checked' : '') +
-          (opts.busy ? ' disabled' : '') +
-          ' />' +
-          '<span class="slider"></span>' +
-          '</label>' +
+          buttonsHtml +
+          '</div>' +
           '</div>' +
           '</article>'
         );
@@ -1787,12 +1948,12 @@ var SKILL_CARD_CLIENT_SCRIPT = `
 `;
 
 // src/features/ui/skill-card/skill-card.css
-var skill_card_default = `/* Skill card component and toggle switch styles */
+var skill_card_default = `/* Skill card component and 3-way segmented mode control (Antigravity host tokens) */
 .skill-card {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 14px 16px;
   border-radius: 10px;
   border: 1px solid var(--bd-2);
@@ -1859,60 +2020,68 @@ var skill_card_default = `/* Skill card component and toggle switch styles */
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  margin-top: 4px;
 }
 
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 42px;
-  height: 24px;
-  cursor: pointer;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-3);
-  border: 1px solid var(--bd-1);
+.mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   border-radius: 999px;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  background: var(--seg-track-bg);
+  border: 1px solid var(--seg-track-bd);
 }
 
-.slider::before {
-  content: "";
-  position: absolute;
-  height: 18px;
-  width: 18px;
-  left: 2px;
-  top: 2px;
-  border-radius: 50%;
-  background: var(--fg-inverse);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease;
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: var(--font);
+  font-size: 0.9em;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.switch input:checked + .slider {
-  background: var(--accent);
-  border-color: var(--accent);
+.mode-btn:hover:not(.active):not(:disabled) {
+  color: var(--fg-1);
 }
 
-.switch input:checked + .slider::before {
-  transform: translateX(18px);
-}
-
-.switch input:focus-visible + .slider {
+.mode-btn:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 35%, transparent);
 }
 
-.switch input:disabled + .slider {
+.mode-btn.active {
+  background: var(--seg-active-bg);
+  color: var(--fg-1);
+  border-color: var(--seg-active-bd);
+  box-shadow: var(--seg-active-shadow);
+}
+
+.mode-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .skill-card {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .skill-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 `;
 
@@ -2301,6 +2470,11 @@ var tokens_default = `/* Official Antigravity / MCP App host CSS variables with 
 
   --ring: var(--color-ring-primary, #1a73e8);
   --accent: var(--color-text-info, #1a73e8);
+  --seg-track-bg: var(--bg-3);
+  --seg-track-bd: color-mix(in srgb, var(--fg-1) 12%, transparent);
+  --seg-active-bg: var(--bg-1);
+  --seg-active-bd: color-mix(in srgb, var(--fg-1) 10%, transparent);
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   --fs-base: 14px;
 }
@@ -2343,10 +2517,19 @@ var tokens_default = `/* Official Antigravity / MCP App host CSS variables with 
 
   --ring: var(--color-ring-primary, #58a6ff);
   --accent: var(--color-text-info, #58a6ff);
+  --seg-track-bg: color-mix(in srgb, var(--bg-1) 60%, var(--bg-2));
+  --seg-track-bd: color-mix(in srgb, var(--fg-1) 14%, transparent);
+  --seg-active-bg: color-mix(in srgb, var(--fg-1) 15%, var(--bg-2));
+  --seg-active-bd: color-mix(in srgb, var(--fg-1) 10%, transparent);
+  --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 html, body {
@@ -2394,7 +2577,7 @@ function buildAppHtml(localeData) {
     <header class="header">
       <div class="title-group">
         <h1 id="heading-title">Built-in Skills</h1>
-        <p class="subtitle" id="heading-subtitle">Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations.</p>
+        <p class="subtitle" id="heading-subtitle">Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations.</p>
       </div>
       <div class="header-side" id="settings-wrap">
         <button
@@ -2442,12 +2625,14 @@ function buildAppHtml(localeData) {
         />
       </div>
       <div class="controls">
-        <div class="tabs" id="filter-tabs" role="tablist" aria-label="Filter skills by status">
+        <div class="tabs" id="filter-tabs" role="tablist" aria-label="Filter skills by mode">
           <button class="tab active" data-filter="all" type="button"><span id="tab-label-all">All</span><span class="tab-count" id="count-all">-</span></button>
-          <button class="tab" data-filter="enabled" type="button"><span id="tab-label-enabled">Enabled</span><span class="tab-count" id="count-enabled">-</span></button>
-          <button class="tab" data-filter="disabled" type="button"><span id="tab-label-disabled">Disabled</span><span class="tab-count" id="count-disabled">-</span></button>
+          <button class="tab" data-filter="auto" type="button"><span id="tab-label-auto">Auto</span><span class="tab-count" id="count-auto">-</span></button>
+          <button class="tab" data-filter="slash" type="button"><span id="tab-label-slash">Slash</span><span class="tab-count" id="count-slash">-</span></button>
+          <button class="tab" data-filter="disable" type="button"><span id="tab-label-disable">Disabled</span><span class="tab-count" id="count-disabled">-</span></button>
         </div>
-        <button class="btn" id="btn-enable-visible" type="button">Enable Visible</button>
+        <button class="btn" id="btn-auto-visible" type="button">Auto Visible</button>
+        <button class="btn" id="btn-slash-visible" type="button">Slash Visible</button>
         <button class="btn" id="btn-disable-visible" type="button">Disable Visible</button>
         <button class="btn" id="btn-refresh" type="button">Refresh</button>
       </div>
@@ -2459,7 +2644,6 @@ function buildAppHtml(localeData) {
 
     <footer class="footer">
       <div><span id="label-path-builtin">Built-in directory:</span> <code id="path-builtin">-</code></div>
-      <div><span id="label-path-disabled">Disabled storage:</span> <code id="path-disabled">-</code> <span id="label-path-note">(outside skills/, never loaded by Antigravity)</span></div>
     </footer>
   </div>
 
@@ -2559,19 +2743,19 @@ function buildAppHtml(localeData) {
         renderLanguageMenu();
         document.getElementById('heading-title').textContent = t('Built-in Skills');
         document.getElementById('heading-subtitle').textContent = t(
-          "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
+          'Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations.'
         );
         document.getElementById('search').placeholder = t('Search skill name or description...');
-        document.getElementById('filter-tabs').setAttribute('aria-label', t('Filter skills by status'));
+        document.getElementById('filter-tabs').setAttribute('aria-label', t('Filter skills by mode'));
         document.getElementById('tab-label-all').textContent = t('All');
-        document.getElementById('tab-label-enabled').textContent = t('Enabled');
-        document.getElementById('tab-label-disabled').textContent = t('Disabled');
-        document.getElementById('btn-enable-visible').textContent = t('Enable Visible');
+        document.getElementById('tab-label-auto').textContent = t('Auto');
+        document.getElementById('tab-label-slash').textContent = t('Slash');
+        document.getElementById('tab-label-disable').textContent = t('Disabled');
+        document.getElementById('btn-auto-visible').textContent = t('Auto Visible');
+        document.getElementById('btn-slash-visible').textContent = t('Slash Visible');
         document.getElementById('btn-disable-visible').textContent = t('Disable Visible');
         document.getElementById('btn-refresh').textContent = t('Refresh');
         document.getElementById('label-path-builtin').textContent = t('Built-in directory:');
-        document.getElementById('label-path-disabled').textContent = t('Disabled storage:');
-        document.getElementById('label-path-note').textContent = t('(outside skills/, never loaded by Antigravity)');
       }
 
       let nextId = 1;
@@ -2649,8 +2833,7 @@ function buildAppHtml(localeData) {
         if (!state.data || !Array.isArray(state.data.skills)) return [];
         const q = state.query.trim().toLowerCase();
         return state.data.skills.filter((skill) => {
-          if (state.filter === 'enabled' && !skill.enabled) return false;
-          if (state.filter === 'disabled' && skill.enabled) return false;
+          if (state.filter !== 'all' && skill.mode !== state.filter) return false;
           if (!q) return true;
           const display = resolveLocalizedSkill(skill, state.locale);
           return (
@@ -2681,10 +2864,10 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         }
 
         document.getElementById('count-all').textContent = String(data.total);
-        document.getElementById('count-enabled').textContent = String(data.enabledCount);
+        document.getElementById('count-auto').textContent = String(data.autoCount);
+        document.getElementById('count-slash').textContent = String(data.slashCount);
         document.getElementById('count-disabled').textContent = String(data.disabledCount);
         document.getElementById('path-builtin').textContent = data.builtinSkillsDir || '-';
-        document.getElementById('path-disabled').textContent = data.disabledSkillsDir || '-';
 
         const listEl = document.getElementById('skill-list');
         const items = getFilteredSkills();
@@ -2741,13 +2924,13 @@ ${SKILL_CARD_CLIENT_SCRIPT}
           const sc = res && res.structuredContent;
           if (sc) {
             applyState(sc);
-            // Notify only when this open automatically moved updated skills back to disabled.
-            if (Array.isArray(sc.autoDisabled) && sc.autoDisabled.length > 0) {
+            // Notify only when this open automatically re-applied user overrides after upstream updates.
+            if (Array.isArray(sc.reconciled) && sc.reconciled.length > 0) {
               const msg =
                 (res.content && res.content[0] && res.content[0].text) ||
-                t('Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}', {
-                  count: sc.autoDisabled.length,
-                  names: sc.autoDisabled.join(', '),
+                t('Re-applied your saved mode to {count} updated skill(s): {names}', {
+                  count: sc.reconciled.length,
+                  names: sc.reconciled.join(', '),
                 });
               showToast(msg, false);
             }
@@ -2858,16 +3041,20 @@ ${SKILL_CARD_CLIENT_SCRIPT}
       const skillListEl = document.getElementById('skill-list');
       bindSkillCardInteractions(skillListEl, state, render);
 
-      skillListEl.addEventListener('change', (e) => {
-        const input = e.target;
-        if (!(input instanceof HTMLInputElement)) return;
-        const dirName = input.getAttribute('data-toggle');
-        if (!dirName) return;
-        const enabled = input.checked;
+      skillListEl.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLElement)) return;
+        const btn = target.closest('.mode-btn[data-skill-dir][data-mode]');
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const dirName = btn.getAttribute('data-skill-dir');
+        const mode = btn.getAttribute('data-mode');
+        if (!dirName || !mode) return;
+        const current = state.data && state.data.skills.find((s) => s.dirName === dirName);
+        if (current && current.mode === mode) return;
         void runAction(async () => {
-          const res = await callServerTool('toggle_skill', {
+          const res = await callServerTool('set_skill_mode', {
             dirName,
-            enabled,
+            mode,
             locale: state.locale,
           });
           const sc = res && res.structuredContent;
@@ -2875,36 +3062,32 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         });
       });
 
-      document.getElementById('btn-enable-visible').addEventListener('click', () => {
+      function bulkSetVisibleMode(mode) {
         const targets = getFilteredSkills()
-          .filter((s) => !s.enabled)
+          .filter((s) => s.mode !== mode)
           .map((s) => s.dirName);
         if (targets.length === 0) return;
         void runAction(async () => {
-          const res = await callServerTool('bulk_toggle_skills', {
+          const res = await callServerTool('bulk_set_skill_mode', {
             dirNames: targets,
-            enabled: true,
+            mode,
             locale: state.locale,
           });
           const sc = res && res.structuredContent;
           if (sc && sc.state) applyState(sc.state);
         });
+      }
+
+      document.getElementById('btn-auto-visible').addEventListener('click', () => {
+        bulkSetVisibleMode('auto');
+      });
+
+      document.getElementById('btn-slash-visible').addEventListener('click', () => {
+        bulkSetVisibleMode('slash');
       });
 
       document.getElementById('btn-disable-visible').addEventListener('click', () => {
-        const targets = getFilteredSkills()
-          .filter((s) => s.enabled)
-          .map((s) => s.dirName);
-        if (targets.length === 0) return;
-        void runAction(async () => {
-          const res = await callServerTool('bulk_toggle_skills', {
-            dirNames: targets,
-            enabled: false,
-            locale: state.locale,
-          });
-          const sc = res && res.structuredContent;
-          if (sc && sc.state) applyState(sc.state);
-        });
+        bulkSetVisibleMode('disable');
       });
 
       document.getElementById('btn-refresh').addEventListener('click', () => {
@@ -2916,7 +3099,7 @@ ${SKILL_CARD_CLIENT_SCRIPT}
         applyFontSize(state.fontSize);
         try {
           const initResult = await sendRequest('ui/initialize', {
-            appInfo: { name: 'agy-skills-setting', version: '0.1.0' },
+            appInfo: { name: 'agy-skills-setting', version: '0.2.0' },
             appCapabilities: {},
             protocolVersion: '2026-01-26',
           });
@@ -2982,7 +3165,7 @@ function registerUiFeature(server, paths) {
         content: [
           {
             type: "text",
-            text: `Built-in skills: ${state.enabledCount} enabled, ${state.disabledCount} disabled.`
+            text: `Built-in skills: ${state.autoCount} auto, ${state.slashCount} slash, ${state.disabledCount} disabled.`
           }
         ],
         structuredContent: state
@@ -3189,7 +3372,7 @@ class McpStdioServer {
 var paths = resolveSkillPaths();
 var server = new McpStdioServer({
   name: "agy-skills-setting",
-  version: "0.1.0"
+  version: "0.2.0"
 });
 registerSkillTools(server, paths);
 registerUiFeature(server, paths);

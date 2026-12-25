@@ -52,7 +52,7 @@ export function registerUiFeature(server: McpStdioServer, paths: SkillPaths): vo
         content: [
           {
             type: 'text',
-            text: `Built-in skills: ${state.enabledCount} enabled, ${state.disabledCount} disabled.`,
+            text: `Built-in skills: ${state.autoCount} auto, ${state.slashCount} slash, ${state.disabledCount} disabled.`,
           },
         ],
         structuredContent: state as unknown as Record<string, unknown>,

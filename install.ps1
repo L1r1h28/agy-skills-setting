@@ -29,10 +29,6 @@ try {
   if (Test-Path $SettingsFile) {
     Copy-Item -Path $SettingsFile -Destination (Join-Path $BackupDir 'settings.json') -Force
   }
-  $DisabledDir = Join-Path $PluginDir 'disabled-skills'
-  if (Test-Path $DisabledDir) {
-    Copy-Item -Path $DisabledDir -Destination (Join-Path $BackupDir 'disabled-skills') -Recurse -Force
-  }
   $TranslationsDir = Join-Path $PluginDir 'translations'
   if (Test-Path $TranslationsDir) {
     $BackupTrans = Join-Path $BackupDir 'translations'
@@ -55,19 +51,6 @@ try {
   $BackupSettings = Join-Path $BackupDir 'settings.json'
   if (Test-Path $BackupSettings) {
     Copy-Item -Path $BackupSettings -Destination (Join-Path $PluginDir 'settings.json') -Force
-  }
-  $BackupDisabled = Join-Path $BackupDir 'disabled-skills'
-  if (Test-Path $BackupDisabled) {
-    if (Test-Path $DisabledDir) {
-      Remove-Item -Path $DisabledDir -Recurse -Force
-    }
-    Copy-Item -Path $BackupDisabled -Destination $DisabledDir -Recurse -Force
-    if (Test-Path (Join-Path $DisabledDir 'agy-skills-setting-translation')) {
-      $ActivePluginSkill = Join-Path $PluginDir 'skills\agy-skills-setting-translation'
-      if (Test-Path $ActivePluginSkill) {
-        Remove-Item -Path $ActivePluginSkill -Recurse -Force
-      }
-    }
   }
   $BackupTrans = Join-Path $BackupDir 'translations'
   if (Test-Path $BackupTrans) {

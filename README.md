@@ -15,9 +15,9 @@ Manage **Antigravity** built-in skills from the left sidebar or CLI to reduce de
 
 ## Features
 
-- **Toggle skills directly from the sidebar**: No need to start a conversation first.
-- **Smaller default context**: Disabled skills are moved out of `skills/` so Antigravity stops loading them in new conversations.
-- **Update-Wins protection**: When an Antigravity update restores a newer official skill, the new version is always kept and never overwritten by an older backup.
+- **Three-way mode control from the sidebar**: Switch any built-in skill between **Auto**, **Slash** (`disable-model-invocation: true`), and **Disable** (`disable-model-invocation: true` + `disable-slash-command: true`) without starting a conversation first.
+- **Smaller default context without moving files**: Edits `SKILL.md` frontmatter in-place—no backup folders, no directory moves, and zero file-conflict edge cases.
+- **Automatic update reconciliation**: Stores only your explicit mode overrides in `settings.json`; if an Antigravity update overwrites `SKILL.md`, your saved mode is re-applied automatically while untouched skills keep their official defaults.
 - **Zero extra runtime dependencies**: Runs cross-platform on Windows, macOS, and Linux with Node.js only.
 - **Multi-language ready**: Ships with English, Traditional Chinese (`zh-TW`), Simplified Chinese (`zh-CN`), and Japanese (`ja`), plus user-supplied language packs.
 
@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/ins
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-Re-running the installer upgrades the plugin while preserving your `settings.json`, `disabled-skills/`, and custom `translations/*.json`.
+Re-running the installer upgrades the plugin while preserving your `settings.json` and custom `translations/*.json`.
 
 ### Option 2: Antigravity CLI
 
@@ -61,7 +61,7 @@ Restart or reload Antigravity after installing.
 ### Left Sidebar UI
 
 1. Open **Built-in Skills** from the left sidebar.
-2. Search, filter (`All` / `Enabled` / `Disabled`), and toggle individual skills or use **Enable Visible** / **Disable Visible**.
+2. Search, filter (`All` / `Auto` / `Slash` / `Disabled`), and switch individual skills with the **Auto / Slash / Disable** segmented control or bulk-update visible skills.
 3. Click a skill card to expand its full description; click outside (or press `Esc`) to collapse it.
 4. Changes take effect in **new conversations**.
 5. Open the top-right **gear menu** to switch **Language**, adjust **Font Size**, or click **Add Language Pack** to open `translations/` in your OS file manager.
@@ -74,16 +74,17 @@ Run the bundled CLI with Node.js (no Bun required):
 - **Windows (PowerShell)**: `<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-# View current toggle states (alias: status)
+# View current skill modes (alias: status)
 node "<plugin-root>/dist/cli.mjs" list
-node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+node "<plugin-root>/dist/cli.mjs" list --filter slash --json
 
-# Enable or disable one or more skills
-node "<plugin-root>/dist/cli.mjs" enable memory theme
+# Switch one or more skills to auto, slash-only, or disable
+node "<plugin-root>/dist/cli.mjs" auto memory theme
+node "<plugin-root>/dist/cli.mjs" slash memory theme
 node "<plugin-root>/dist/cli.mjs" disable memory theme
 
-# Set a single skill's state (on / off / true / false / 1 / 0)
-node "<plugin-root>/dist/cli.mjs" toggle memory off
+# Or use the explicit set subcommand
+node "<plugin-root>/dist/cli.mjs" set slash memory
 ```
 
 Changes take effect in **new conversations**.
@@ -134,7 +135,7 @@ bun run cli --help # Run CLI from source
 │   ├── index.ts              # MCP server entrypoint
 │   ├── shared/               # i18n, MCP stdio router, paths, open-folder, user translations
 │   └── features/
-│       ├── skills/           # Skill discovery, safe move, update-wins protection, MCP tools
+│       ├── skills/           # Skill discovery, frontmatter patching, preference reconciliation, MCP tools
 │       └── ui/               # Sidebar UI template, styles, and skill-card component
 ├── tests/
 │   └── skills.test.ts

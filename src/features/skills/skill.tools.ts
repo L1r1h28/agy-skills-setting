@@ -2,7 +2,7 @@ import { normalizeLocale } from '../../shared/i18n.ts';
 import type { McpStdioServer } from '../../shared/mcp-protocol.ts';
 import { openFolderInFileManager } from '../../shared/open-folder.ts';
 import type { SkillPaths } from '../../shared/paths.ts';
-import { listBuiltInSkills, setSkillEnabled } from './skill.fs.ts';
+import { listBuiltInSkills, setSkillMode } from './skill.fs.ts';
 import { tSkill } from './skill.i18n.ts';
 import {
   loadSettings,
@@ -10,6 +10,7 @@ import {
   normalizeLocaleSetting,
   saveSettings,
 } from './skill.settings.ts';
+import { normalizeSkillMode } from './skill.types.ts';
 
 /** Hidden from the model so these management tools add zero context tokens. */
 const APP_ONLY_META = {
@@ -22,7 +23,7 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
   server.registerTool({
     name: 'list_skills',
     title: 'List built-in skills',
-    description: 'Reconciles user preferences and lists Antigravity built-in skills.',
+    description: 'Reconciles user overrides and lists Antigravity built-in skills.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -35,16 +36,16 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
       const locale = normalizeLocale(typeof args.locale === 'string' ? args.locale : undefined);
       const state = await listBuiltInSkills(paths, { reconcile: true });
       const text =
-        state.autoDisabled.length > 0
+        state.reconciled.length > 0
           ? tSkill(
               locale,
-              'Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}',
+              'Re-applied your saved mode to {count} updated skill(s): {names}',
               {
-                count: state.autoDisabled.length,
-                names: state.autoDisabled.join(', '),
+                count: state.reconciled.length,
+                names: state.reconciled.join(', '),
               },
             )
-          : `Total: ${state.total} (${state.enabledCount} enabled, ${state.disabledCount} disabled)`;
+          : `Total: ${state.total} (${state.autoCount} auto, ${state.slashCount} slash, ${state.disabledCount} disabled)`;
       return {
         content: [{ type: 'text', text }],
         structuredContent: state as unknown as Record<string, unknown>,
@@ -53,32 +54,36 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
   });
 
   server.registerTool({
-    name: 'toggle_skill',
-    title: 'Toggle built-in skill',
-    description: 'Safely enables or disables a single built-in skill and saves the preference.',
+    name: 'set_skill_mode',
+    title: 'Set skill mode',
+    description: 'Updates a single skill frontmatter mode (auto, slash, or disable) and saves the preference.',
     inputSchema: {
       type: 'object',
       properties: {
         dirName: { type: 'string', description: 'Skill directory name.' },
-        enabled: { type: 'boolean', description: 'Desired enabled state.' },
+        mode: {
+          type: 'string',
+          enum: ['auto', 'slash', 'disable'],
+          description: 'Desired invocation mode.',
+        },
         locale: { type: 'string', description: 'Optional UI locale (en, zh-TW, zh-CN, ja).' },
       },
-      required: ['dirName', 'enabled'],
+      required: ['dirName', 'mode'],
       additionalProperties: false,
     },
     _meta: APP_ONLY_META,
     handler: async (args) => {
       const dirName = typeof args.dirName === 'string' ? args.dirName : '';
-      const enabled = typeof args.enabled === 'boolean' ? args.enabled : undefined;
+      const mode = normalizeSkillMode(args.mode);
       const locale = normalizeLocale(typeof args.locale === 'string' ? args.locale : undefined);
-      if (!dirName || enabled === undefined) {
+      if (!dirName || !mode) {
         return {
           isError: true,
-          content: [{ type: 'text', text: 'Invalid arguments: dirName and enabled are required.' }],
+          content: [{ type: 'text', text: 'Invalid arguments: dirName and mode (auto|slash|disable) are required.' }],
         };
       }
       try {
-        const result = await setSkillEnabled(paths, dirName, enabled, locale);
+        const result = await setSkillMode(paths, dirName, mode, locale);
         return {
           content: [{ type: 'text', text: 'OK' }],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -93,9 +98,9 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
   });
 
   server.registerTool({
-    name: 'bulk_toggle_skills',
-    title: 'Bulk toggle built-in skills',
-    description: 'Safely enables or disables multiple built-in skills and saves preferences.',
+    name: 'bulk_set_skill_mode',
+    title: 'Bulk set skill mode',
+    description: 'Updates multiple skills to a given frontmatter mode (auto, slash, or disable) and saves preferences.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -104,10 +109,14 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
           items: { type: 'string' },
           description: 'Skill directory names to update.',
         },
-        enabled: { type: 'boolean', description: 'Desired enabled state.' },
+        mode: {
+          type: 'string',
+          enum: ['auto', 'slash', 'disable'],
+          description: 'Desired invocation mode.',
+        },
         locale: { type: 'string', description: 'Optional UI locale (en, zh-TW, zh-CN, ja).' },
       },
-      required: ['dirNames', 'enabled'],
+      required: ['dirNames', 'mode'],
       additionalProperties: false,
     },
     _meta: APP_ONLY_META,
@@ -116,13 +125,13 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
       const dirNames = rawNames.filter(
         (item): item is string => typeof item === 'string' && item.trim().length > 0,
       );
-      const enabled = typeof args.enabled === 'boolean' ? args.enabled : undefined;
+      const mode = normalizeSkillMode(args.mode);
       const locale = normalizeLocale(typeof args.locale === 'string' ? args.locale : undefined);
 
-      if (enabled === undefined) {
+      if (!mode) {
         return {
           isError: true,
-          content: [{ type: 'text', text: 'Invalid arguments: enabled is required.' }],
+          content: [{ type: 'text', text: 'Invalid arguments: mode (auto|slash|disable) is required.' }],
         };
       }
 
@@ -130,7 +139,7 @@ export function registerSkillTools(server: McpStdioServer, paths: SkillPaths): v
 
       for (const dirName of dirNames) {
         try {
-          await setSkillEnabled(paths, dirName, enabled, locale);
+          await setSkillMode(paths, dirName, mode, locale);
         } catch (error) {
           errors.push(`${dirName}: ${error instanceof Error ? error.message : String(error)}`);
         }

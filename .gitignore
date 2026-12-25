@@ -1,5 +1,4 @@
-# Runtime state (never commit disabled official skills or user preferences)
-disabled-skills/
+# Runtime state (never commit user preferences)
 settings.json
 
 # Optional standalone compiled binaries

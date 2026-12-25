@@ -15,9 +15,9 @@
 
 ## 主な特徴
 
-- **サイドバーから直接オン／オフ**：会話を開始しなくても組み込みスキルを管理できます。
-- **デフォルト context を削減**：無効化したスキルは `skills/` の外へ移動し、新しい会話で読み込まれなくなります。
-- **Update-Wins 保護**：Antigravity の更新で新版が復元された場合は常に公式新版を保持し、古いバックアップで上書きしません。
+- **サイドバーから 3 モードを直接切り替え**：会話を開始せずに、各組み込みスキルを **自動（Auto）**・**コマンドのみ（Slash、`disable-model-invocation: true`）**・**無効（Disable、`disable-model-invocation: true` + `disable-slash-command: true`）** に切り替えられます。
+- **ディレクトリ移動なしで context を削減**：`SKILL.md` の frontmatter を直接更新するため、バックアップフォルダや移動競合が発生しません。
+- **アップデート時の自動再適用**：`settings.json` には明示的に変更した設定のみを保存。公式アップデートで `SKILL.md` が上書きされても保存済みモードを自動で再適用し、未変更スキルは公式デフォルトを維持します。
 - **クロスプラットフォーム・追加依存ゼロ**：Node.js だけで Windows / macOS / Linux のいずれでも動作します。
 - **多言語対応**：英語・繁体字中国語（`zh-TW`）・簡体字中国語（`zh-CN`）・日本語（`ja`）を同梱し、カスタム言語パックにも対応しています。
 
@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/ins
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-再実行すると `settings.json`、`disabled-skills/`、カスタムの `translations/*.json` を保持したままアップグレードできます。
+再実行すると `settings.json` とカスタムの `translations/*.json` を保持したままアップグレードできます。
 
 ### 方法 2：Antigravity CLI
 
@@ -61,7 +61,7 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 ### Left Sidebar UI（左サイドバー UI）
 
 1. 左サイドバーから **Built-in Skills** を開きます。
-2. 検索や状態フィルター（`すべて` / `有効` / `無効`）を使い、個別または一括でオン／オフできます。
+2. 検索やモードフィルター（`すべて` / `自動` / `コマンド` / `無効`）を使い、**自動 / コマンド / 無効** のセグメントボタンで個別または一括変更できます。
 3. スキルカードをクリックすると説明文の全文を展開でき、外側をクリック（または `Esc`）すると閉じます。
 4. 変更は**新しい会話**から反映されます。
 5. 右上の **歯車メニュー** から **言語** の切り替え、**フォントサイズ** 調整、**言語パックを追加**（OS のファイルマネージャーで `translations/` を開く）が行えます。
@@ -74,16 +74,17 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 - **Windows（PowerShell）**：`<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-# 現在のオン／オフ状態を確認（エイリアス：status）
+# 現在のモードを確認（エイリアス：status）
 node "<plugin-root>/dist/cli.mjs" list
-node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+node "<plugin-root>/dist/cli.mjs" list --filter slash --json
 
-# 1 つ以上のスキルを有効化／無効化
-node "<plugin-root>/dist/cli.mjs" enable memory theme
+# 1 つ以上のスキルを auto / slash / disable に切り替え
+node "<plugin-root>/dist/cli.mjs" auto memory theme
+node "<plugin-root>/dist/cli.mjs" slash memory theme
 node "<plugin-root>/dist/cli.mjs" disable memory theme
 
-# 単一スキルの状態を切り替え（on / off / true / false / 1 / 0）
-node "<plugin-root>/dist/cli.mjs" toggle memory off
+# または set サブコマンドを使用
+node "<plugin-root>/dist/cli.mjs" set slash memory
 ```
 
 変更は**新しい会話**から反映されます。
@@ -134,7 +135,7 @@ bun run cli --help # ソースから CLI を実行
 │   ├── index.ts              # MCP server エントリポイント
 │   ├── shared/               # i18n、MCP stdio ルーター、パス、フォルダ起動、ユーザー翻訳
 │   └── features/
-│       ├── skills/           # スキル検出、安全な移動、更新保護、MCP tools
+│       ├── skills/           # スキル検出、frontmatter 更新、設定再適用、MCP tools
 │       └── ui/               # サイドバー UI テンプレート、スタイル、skill-card
 ├── tests/
 │   └── skills.test.ts

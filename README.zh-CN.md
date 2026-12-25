@@ -15,9 +15,9 @@
 
 ## 核心特性
 
-- **侧边栏直接开关**：无需先打开对话即可管理所有内置 skills。
-- **降低默认 context 大小**：关闭后的技能会移出 `skills/`，新开对话不再加载。
-- **Update-Wins 更新保护**：官方更新恢复新版技能时，始终保留新版，绝不会用旧备份覆盖。
+- **侧边栏三元模式控制**：无需先打开对话，直接切换任意技能为 **自动（Auto）**、**仅指令（Slash，`disable-model-invocation: true`）** 或 **停用（Disable，`disable-model-invocation: true` + `disable-slash-command: true`）**。
+- **不搬移文件即可降 context**：原地修补 `SKILL.md` frontmatter，无备份文件夹、无目录移动与冲突处理问题。
+- **官方更新自动重套设置**：`settings.json` 只记录你手动覆写过的技能偏好；官方更新覆写 `SKILL.md` 时会自动补回你的模式，未修改的技能保留官方默认值。
 - **跨平台免额外依赖**：仅需 Node.js，Windows、macOS、Linux 均可运行。
 - **支持多语言**：内置英文、繁体中文（`zh-TW`）、简体中文（`zh-CN`）、日文（`ja`），并支持自定义语言包。
 
@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/ins
 irm https://raw.githubusercontent.com/L1r1h28/agy-skills-setting/main/install.ps1 | iex
 ```
 
-重跑脚本即可升级，并自动保留已有的 `settings.json`、`disabled-skills/` 与自定义的 `translations/*.json`。
+重跑脚本即可升级，并自动保留已有的 `settings.json` 与自定义的 `translations/*.json`。
 
 ### 方式二：Antigravity CLI
 
@@ -61,9 +61,9 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 ### Left Sidebar UI（左侧边栏界面）
 
 1. 从左侧边栏打开 **Built-in Skills**。
-2. 支持搜索、按状态筛选（`全部` / `已开启` / `已关闭`），单独切换或批量 **开启显示项** / **关闭显示项**。
+2. 支持搜索、按模式筛选（`全部` / `自动` / `仅指令` / `已停用`），通过 **自动 / 仅指令 / 停用** 三元分片按钮单独切换，或批量应用到当前显示项。
 3. 点击技能卡片可展开完整描述，点击卡片外侧或按 `Esc` 收起。
-4. 开关变更会在**新开对话**时生效。
+4. 模式变更会在**新开对话**时生效。
 5. 点击右上角 **齿轮菜单** 可切换 **语言**、调整 **字体大小**，或点击 **新增语言包** 打开系统文件管理器。
 
 ### Skill CLI（命令行控制）
@@ -74,16 +74,17 @@ agy plugin install https://github.com/L1r1h28/agy-skills-setting
 - **Windows（PowerShell）**：`<plugin-root>` = `$env:USERPROFILE\.gemini\config\plugins\agy-skills-setting`
 
 ```bash
-# 查看当前所有技能开关状态（别名：status）
+# 查看当前所有技能模式（别名：status）
 node "<plugin-root>/dist/cli.mjs" list
-node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
+node "<plugin-root>/dist/cli.mjs" list --filter slash --json
 
-# 开启或关闭一个或多个技能
-node "<plugin-root>/dist/cli.mjs" enable memory theme
+# 将一个或多个技能切换为自动、仅指令或停用
+node "<plugin-root>/dist/cli.mjs" auto memory theme
+node "<plugin-root>/dist/cli.mjs" slash memory theme
 node "<plugin-root>/dist/cli.mjs" disable memory theme
 
-# 切换单个技能（支持 on / off / true / false / 1 / 0）
-node "<plugin-root>/dist/cli.mjs" toggle memory off
+# 或使用 set 子命令
+node "<plugin-root>/dist/cli.mjs" set slash memory
 ```
 
 变更同样在**新开对话**时生效。
@@ -134,7 +135,7 @@ bun run cli --help # 直接从源码运行 CLI
 │   ├── index.ts              # MCP server 入口
 │   ├── shared/               # i18n、MCP stdio 路由、路径、打开文件夹、用户翻译
 │   └── features/
-│       ├── skills/           # 技能检测、安全移动、更新保护、MCP tools
+│       ├── skills/           # 技能检测、frontmatter 修补、偏好同步、MCP tools
 │       └── ui/               # 侧边栏 UI 模板、样式与 skill-card 组件
 ├── tests/
 │   └── skills.test.ts

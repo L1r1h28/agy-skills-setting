@@ -26,9 +26,6 @@ mkdir -p "$BACKUP_DIR"
 if [ -f "$PLUGIN_DIR/settings.json" ]; then
   cp -p "$PLUGIN_DIR/settings.json" "$BACKUP_DIR/settings.json"
 fi
-if [ -d "$PLUGIN_DIR/disabled-skills" ]; then
-  cp -Rp "$PLUGIN_DIR/disabled-skills" "$BACKUP_DIR/disabled-skills"
-fi
 if [ -d "$PLUGIN_DIR/translations" ]; then
   mkdir -p "$BACKUP_DIR/translations"
   cp -Rp "$PLUGIN_DIR/translations/." "$BACKUP_DIR/translations/"
@@ -41,14 +38,6 @@ cp -Rp "$TMP_DIR/extracted/." "$PLUGIN_DIR/"
 # Restore preserved user data (never overwrite user-added translation packs).
 if [ -f "$BACKUP_DIR/settings.json" ]; then
   cp -p "$BACKUP_DIR/settings.json" "$PLUGIN_DIR/settings.json"
-fi
-if [ -d "$BACKUP_DIR/disabled-skills" ]; then
-  rm -rf "$PLUGIN_DIR/disabled-skills"
-  cp -Rp "$BACKUP_DIR/disabled-skills" "$PLUGIN_DIR/disabled-skills"
-  # Keep a disabled plugin skill from reappearing in skills/.
-  if [ -d "$PLUGIN_DIR/disabled-skills/agy-skills-setting-translation" ]; then
-    rm -rf "$PLUGIN_DIR/skills/agy-skills-setting-translation"
-  fi
 fi
 if [ -d "$BACKUP_DIR/translations" ]; then
   mkdir -p "$PLUGIN_DIR/translations"

@@ -1,11 +1,11 @@
 ---
 name: agy-skills-setting-translation
 description: >-
-  Manage agy-skills-setting skill toggles (list/enable/disable/toggle) and add,
+  Manage agy-skills-setting skill modes (list/auto/slash/disable/set) and add,
   update, or validate custom natural-language translation packs (UI strings,
-  components, and detected built-in skills). Use when checking or toggling
-  skills via CLI, translating this plugin into a new language, or overriding
-  existing translations under translations/.
+  components, and detected built-in skills). Use when checking or switching
+  skill modes via CLI, translating this plugin into a new language, or
+  overriding existing translations under translations/.
 ---
 
 # `agy-skills-setting` CLI Guide
@@ -17,16 +17,17 @@ description: >-
 
 In the examples below, replace `<plugin-root>` with the path above (or use `bun run cli` when working inside the source repo).
 
-## Skill Toggles (CLI)
+## Skill Modes (CLI)
 
-Check current toggle states or enable/disable skills (changes apply to new conversations):
+Check current skill modes or switch between `auto`, `slash`, and `disable` (changes apply to new conversations):
 
 ```bash
 node "<plugin-root>/dist/cli.mjs" list
-node "<plugin-root>/dist/cli.mjs" list --filter disabled --json
-node "<plugin-root>/dist/cli.mjs" enable <dirName...>
+node "<plugin-root>/dist/cli.mjs" list --filter slash --json
+node "<plugin-root>/dist/cli.mjs" auto <dirName...>
+node "<plugin-root>/dist/cli.mjs" slash <dirName...>
 node "<plugin-root>/dist/cli.mjs" disable <dirName...>
-node "<plugin-root>/dist/cli.mjs" toggle <dirName> on   # or: off / true / false
+node "<plugin-root>/dist/cli.mjs" set <auto|slash|disable> <dirName...>
 ```
 
 ## Adding Translations

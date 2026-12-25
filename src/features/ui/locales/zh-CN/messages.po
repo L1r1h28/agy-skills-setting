@@ -8,29 +8,35 @@ msgstr ""
 msgid "Built-in Skills"
 msgstr "内置技能"
 
-msgid "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
-msgstr "管理 Antigravity 官方内置技能。关闭后会移至插件的 disabled-skills/ 文件夹，新开对话后生效。"
-
-msgid "Enabled"
-msgstr "已开启"
-
-msgid "Disabled"
-msgstr "已关闭"
+msgid "Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations."
+msgstr "通过 SKILL.md frontmatter 管理 Antigravity 内置技能（自动、仅指令或停用），变更在新开对话后生效。"
 
 msgid "All"
 msgstr "全部"
 
+msgid "Auto"
+msgstr "自动"
+
+msgid "Slash"
+msgstr "仅指令"
+
+msgid "Disabled"
+msgstr "已停用"
+
 msgid "Search skill name or description..."
 msgstr "搜索技能名称或描述..."
 
-msgid "Filter skills by status"
-msgstr "按状态筛选技能"
+msgid "Filter skills by mode"
+msgstr "按模式筛选技能"
 
-msgid "Enable Visible"
-msgstr "开启显示项"
+msgid "Auto Visible"
+msgstr "显示项设为自动"
+
+msgid "Slash Visible"
+msgstr "显示项设为仅指令"
 
 msgid "Disable Visible"
-msgstr "关闭显示项"
+msgstr "停用显示项"
 
 msgid "Refresh"
 msgstr "刷新"
@@ -41,20 +47,14 @@ msgstr "加载中..."
 msgid "Built-in directory:"
 msgstr "内置目录："
 
-msgid "Disabled storage:"
-msgstr "停用暂存："
-
-msgid "(outside skills/, never loaded by Antigravity)"
-msgstr "（不在 skills/ 目录下，不会被 Antigravity 加载）"
-
 msgid "No matching built-in skills found."
 msgstr "找不到符合条件的内置技能。"
 
 msgid "Action failed"
 msgstr "操作失败"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "检测到官方重新出现 {count} 个技能，已按你的设置自动移回停用：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "检测到 {count} 个技能已更新，已按你的设置重新应用模式：{names}"
 
 msgid "Language"
 msgstr "语言"

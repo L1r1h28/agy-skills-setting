@@ -8,26 +8,32 @@ msgstr ""
 msgid "Built-in Skills"
 msgstr "組み込みスキル"
 
-msgid "Manage Antigravity built-in skills. Disabled skills move to this plugin's disabled-skills/ folder and apply to new conversations."
-msgstr "Antigravity の公式組み込みスキルを管理します。無効化したスキルはプラグイン内の disabled-skills/ に移動され、新しい会話から反映されます。"
-
-msgid "Enabled"
-msgstr "有効"
-
-msgid "Disabled"
-msgstr "無効"
+msgid "Manage Antigravity built-in skills via SKILL.md frontmatter (Auto, Slash-only, or Disabled). Changes apply to new conversations."
+msgstr "SKILL.md の frontmatter で Antigravity 組み込みスキルを管理します（自動／コマンドのみ／無効）。変更は新しい会話から反映されます。"
 
 msgid "All"
 msgstr "すべて"
 
+msgid "Auto"
+msgstr "自動"
+
+msgid "Slash"
+msgstr "コマンド"
+
+msgid "Disabled"
+msgstr "無効"
+
 msgid "Search skill name or description..."
 msgstr "スキル名または説明を検索..."
 
-msgid "Filter skills by status"
-msgstr "ステータスで絞り込み"
+msgid "Filter skills by mode"
+msgstr "モードで絞り込み"
 
-msgid "Enable Visible"
-msgstr "表示中を有効化"
+msgid "Auto Visible"
+msgstr "表示中を自動に"
+
+msgid "Slash Visible"
+msgstr "表示中をコマンドのみに"
 
 msgid "Disable Visible"
 msgstr "表示中を無効化"
@@ -41,20 +47,14 @@ msgstr "読み込み中..."
 msgid "Built-in directory:"
 msgstr "組み込みディレクトリ："
 
-msgid "Disabled storage:"
-msgstr "無効化スキルの保管先："
-
-msgid "(outside skills/, never loaded by Antigravity)"
-msgstr "（skills/ 配下ではないため Antigravity には読み込まれません）"
-
 msgid "No matching built-in skills found."
 msgstr "条件に一致する組み込みスキルが見つかりません。"
 
 msgid "Action failed"
 msgstr "操作に失敗しました"
 
-msgid "Auto-moved {count} updated skill(s) back to disabled based on your settings: {names}"
-msgstr "公式フォルダに再出現した {count} 件のスキルを設定に従って自動で無効に戻しました：{names}"
+msgid "Re-applied your saved mode to {count} updated skill(s): {names}"
+msgstr "更新された {count} 件のスキルに保存済みのモードを再適用しました：{names}"
 
 msgid "Language"
 msgstr "言語"

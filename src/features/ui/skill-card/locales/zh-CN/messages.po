@@ -8,8 +8,23 @@ msgstr ""
 msgid "(No description)"
 msgstr "（无描述）"
 
-msgid "Click to disable"
-msgstr "点击关闭"
+msgid "Skill mode"
+msgstr "技能模式"
 
-msgid "Click to enable"
-msgstr "点击开启"
+msgid "Auto"
+msgstr "自动"
+
+msgid "Slash"
+msgstr "仅指令"
+
+msgid "Disable"
+msgstr "停用"
+
+msgid "Auto: model can trigger automatically (normal skill)"
+msgstr "自动：允许模型自动触发（常规完整技能）"
+
+msgid "Slash only: disable-model-invocation (saves context)"
+msgstr "仅指令：设置 disable-model-invocation（节省 context，仅手动 /指令触发）"
+
+msgid "Disable: turn off both auto-trigger and slash command"
+msgstr "停用：同时关闭自动触发与 /指令"
